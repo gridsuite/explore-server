@@ -6,11 +6,12 @@
  */
 package org.gridsuite.explore.server.services.workspace;
 
-import org.gridsuite.explore.server.services.AbstractElementsService;
-import org.gridsuite.explore.server.services.DirectoryElementTypes;
+import org.gridsuite.explore.server.dto.DirectoryElementType;
+import org.gridsuite.explore.server.services.AbstractElementService;
 import org.gridsuite.explore.server.services.directory.DirectoryRestService;
 import org.springframework.stereotype.Service;
 
+import java.util.List;
 import java.util.UUID;
 
 import static org.gridsuite.explore.server.dto.DirectoryElementType.WORKSPACE;
@@ -18,15 +19,19 @@ import static org.gridsuite.explore.server.dto.DirectoryElementType.WORKSPACE;
 /**
  * @author Ayoub LABIDI <ayoub.labidi at rte-france.com>
  */
-@DirectoryElementTypes(WORKSPACE)
 @Service
-public class WorkspaceService extends AbstractElementsService {
+public class WorkspaceService extends AbstractElementService {
 
     WorkspaceRestService workspaceRestService;
 
     public WorkspaceService(WorkspaceRestService workspaceRestService, DirectoryRestService directoryRestService) {
         super(directoryRestService);
         this.workspaceRestService = workspaceRestService;
+    }
+
+    @Override
+    public List<DirectoryElementType> getElementTypes() {
+        return List.of(WORKSPACE);
     }
 
     @Override

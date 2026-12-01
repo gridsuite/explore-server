@@ -6,8 +6,8 @@
  */
 package org.gridsuite.explore.server.services.contingency;
 
-import org.gridsuite.explore.server.services.AbstractElementsService;
-import org.gridsuite.explore.server.services.DirectoryElementTypes;
+import org.gridsuite.explore.server.dto.DirectoryElementType;
+import org.gridsuite.explore.server.services.AbstractElementService;
 import org.gridsuite.explore.server.services.directory.DirectoryRestService;
 import org.springframework.stereotype.Service;
 
@@ -20,14 +20,18 @@ import static org.gridsuite.explore.server.dto.DirectoryElementType.CONTINGENCY_
 /**
  * @author Etienne Homer <etienne.homer at rte-france.com>
  */
-@DirectoryElementTypes(CONTINGENCY_LIST)
 @Service
-public class ContingencyListService extends AbstractElementsService {
+public class ContingencyListService extends AbstractElementService {
     ContingencyListRestService contingencyListRestService;
 
     public ContingencyListService(ContingencyListRestService contingencyListRestService, DirectoryRestService directoryRestService) {
         super(directoryRestService);
         this.contingencyListRestService = contingencyListRestService;
+    }
+
+    @Override
+    public List<DirectoryElementType> getElementTypes() {
+        return List.of(CONTINGENCY_LIST);
     }
 
     @Override

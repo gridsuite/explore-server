@@ -6,8 +6,8 @@
  */
 package org.gridsuite.explore.server.services.spreadsheet;
 
-import org.gridsuite.explore.server.services.AbstractElementsService;
-import org.gridsuite.explore.server.services.DirectoryElementTypes;
+import org.gridsuite.explore.server.dto.DirectoryElementType;
+import org.gridsuite.explore.server.services.AbstractElementService;
 import org.gridsuite.explore.server.services.directory.DirectoryRestService;
 import org.springframework.stereotype.Service;
 
@@ -20,14 +20,18 @@ import static org.gridsuite.explore.server.dto.DirectoryElementType.SPREADSHEET_
 /**
  * @author Achour BERRAHMA <achour.berrahma at rte-france.com>
  */
-@DirectoryElementTypes(SPREADSHEET_CONFIG)
 @Service
-public class SpreadsheetConfigService extends AbstractElementsService {
+public class SpreadsheetConfigService extends AbstractElementService {
     SpreadsheetConfigRestService spreadsheetConfigRestService;
 
     public SpreadsheetConfigService(SpreadsheetConfigRestService spreadsheetConfigRestService, DirectoryRestService directoryRestService) {
         super(directoryRestService);
         this.spreadsheetConfigRestService = spreadsheetConfigRestService;
+    }
+
+    @Override
+    public List<DirectoryElementType> getElementTypes() {
+        return List.of(SPREADSHEET_CONFIG);
     }
 
     @Override

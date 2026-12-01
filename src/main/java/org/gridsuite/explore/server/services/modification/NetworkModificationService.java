@@ -6,13 +6,14 @@
  */
 package org.gridsuite.explore.server.services.modification;
 
+import org.gridsuite.explore.server.dto.DirectoryElementType;
 import org.gridsuite.explore.server.dto.ElementAttributes;
-import org.gridsuite.explore.server.services.AbstractElementsService;
-import org.gridsuite.explore.server.services.DirectoryElementTypes;
+import org.gridsuite.explore.server.services.AbstractElementService;
 import org.gridsuite.explore.server.services.NotificationService;
 import org.gridsuite.explore.server.services.directory.DirectoryRestService;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
+
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -23,9 +24,8 @@ import static org.gridsuite.explore.server.dto.DirectoryElementType.MODIFICATION
 /**
  * @author David Braquart <david.braquart at rte-france.com>
  */
-@DirectoryElementTypes(MODIFICATION)
 @Service
-public class NetworkModificationService extends AbstractElementsService {
+public class NetworkModificationService extends AbstractElementService {
     private final NotificationService notificationService;
     private final NetworkModificationRestService networkModificationRestService;
 
@@ -33,6 +33,11 @@ public class NetworkModificationService extends AbstractElementsService {
         super(directoryRestService);
         this.notificationService = notificationService;
         this.networkModificationRestService = networkModificationRestService;
+    }
+
+    @Override
+    public List<DirectoryElementType> getElementTypes() {
+        return List.of(MODIFICATION);
     }
 
     @Override

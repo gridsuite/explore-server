@@ -6,8 +6,8 @@
  */
 package org.gridsuite.explore.server.services.monitor;
 
-import org.gridsuite.explore.server.services.AbstractElementsService;
-import org.gridsuite.explore.server.services.DirectoryElementTypes;
+import org.gridsuite.explore.server.dto.DirectoryElementType;
+import org.gridsuite.explore.server.services.AbstractElementService;
 import org.gridsuite.explore.server.services.directory.DirectoryRestService;
 import org.springframework.stereotype.Service;
 
@@ -15,19 +15,23 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-import static org.gridsuite.explore.server.dto.DirectoryElementType.PROCESS_CONFIG;
+import static org.gridsuite.explore.server.dto.DirectoryElementType.*;
 
 /**
  * @author Caroline Jeandat {@literal <caroline.jeandat at rte-france.com>}
  */
-@DirectoryElementTypes(PROCESS_CONFIG)
 @Service
-public class MonitorService extends AbstractElementsService {
+public class MonitorService extends AbstractElementService {
     MonitorRestService monitorRestService;
 
     public MonitorService(MonitorRestService monitorRestService, DirectoryRestService directoryRestService) {
         super(directoryRestService);
         this.monitorRestService = monitorRestService;
+    }
+
+    @Override
+    public List<DirectoryElementType> getElementTypes() {
+        return List.of(PROCESS_CONFIG);
     }
 
     @Override

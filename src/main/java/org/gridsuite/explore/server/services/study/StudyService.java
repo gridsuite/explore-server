@@ -6,9 +6,9 @@
  */
 package org.gridsuite.explore.server.services.study;
 
+import org.gridsuite.explore.server.dto.DirectoryElementType;
 import org.gridsuite.explore.server.dto.ElementAttributes;
-import org.gridsuite.explore.server.services.AbstractElementsService;
-import org.gridsuite.explore.server.services.DirectoryElementTypes;
+import org.gridsuite.explore.server.services.AbstractElementService;
 import org.gridsuite.explore.server.services.directory.DirectoryRestService;
 import org.springframework.stereotype.Service;
 
@@ -21,15 +21,19 @@ import static org.gridsuite.explore.server.dto.DirectoryElementType.STUDY;
 /**
  * @author Etienne Homer <etienne.homer at rte-france.com>
  */
-@DirectoryElementTypes(STUDY)
 @Service
-public class StudyService extends AbstractElementsService {
+public class StudyService extends AbstractElementService {
 
-    StudyRestService studyRestService;
+    protected final StudyRestService studyRestService;
 
     public StudyService(StudyRestService studyRestService, DirectoryRestService directoryRestService) {
         super(directoryRestService);
         this.studyRestService = studyRestService;
+    }
+
+    @Override
+    public List<DirectoryElementType> getElementTypes() {
+        return List.of(STUDY);
     }
 
     @Override

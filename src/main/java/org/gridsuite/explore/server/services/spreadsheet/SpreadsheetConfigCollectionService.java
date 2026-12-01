@@ -6,12 +6,13 @@
  */
 package org.gridsuite.explore.server.services.spreadsheet;
 
-import org.gridsuite.explore.server.services.AbstractElementsService;
-import org.gridsuite.explore.server.services.DirectoryElementTypes;
+import org.gridsuite.explore.server.dto.DirectoryElementType;
+import org.gridsuite.explore.server.services.AbstractElementService;
 import org.gridsuite.explore.server.services.directory.DirectoryRestService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
+import java.util.List;
 import java.util.UUID;
 
 import static org.gridsuite.explore.server.dto.DirectoryElementType.SPREADSHEET_CONFIG_COLLECTION;
@@ -19,15 +20,19 @@ import static org.gridsuite.explore.server.dto.DirectoryElementType.SPREADSHEET_
 /**
  * @author Ayoub LABIDI <ayoub.labidi at rte-france.com>
  */
-@DirectoryElementTypes(SPREADSHEET_CONFIG_COLLECTION)
 @Service
-public class SpreadsheetConfigCollectionService extends AbstractElementsService {
+public class SpreadsheetConfigCollectionService extends AbstractElementService {
     SpreadsheetConfigCollectionRestService spreadsheetConfigCollectionRestService;
 
     @Autowired
     public SpreadsheetConfigCollectionService(SpreadsheetConfigCollectionRestService spreadsheetConfigCollectionRestService, DirectoryRestService directoryRestService) {
         super(directoryRestService);
         this.spreadsheetConfigCollectionRestService = spreadsheetConfigCollectionRestService;
+    }
+
+    @Override
+    public List<DirectoryElementType> getElementTypes() {
+        return List.of(SPREADSHEET_CONFIG_COLLECTION);
     }
 
     @Override

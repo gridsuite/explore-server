@@ -6,11 +6,12 @@
  */
 package org.gridsuite.explore.server.services.dynamic;
 
-import org.gridsuite.explore.server.services.AbstractElementsService;
-import org.gridsuite.explore.server.services.DirectoryElementTypes;
+import org.gridsuite.explore.server.dto.DirectoryElementType;
+import org.gridsuite.explore.server.services.AbstractElementService;
 import org.gridsuite.explore.server.services.directory.DirectoryRestService;
 import org.springframework.stereotype.Service;
 
+import java.util.List;
 import java.util.UUID;
 
 import static org.gridsuite.explore.server.dto.DirectoryElementType.DYNAMIC_MAPPING;
@@ -18,14 +19,18 @@ import static org.gridsuite.explore.server.dto.DirectoryElementType.DYNAMIC_MAPP
 /**
  * @author Thang PHAM <quyet-thang.pham at rte-france.com>
  */
-@DirectoryElementTypes(DYNAMIC_MAPPING)
 @Service
-public class DynamicMappingService extends AbstractElementsService {
+public class DynamicMappingService extends AbstractElementService {
     DynamicMappingRestService dynamicMappingRestService;
 
     public DynamicMappingService(DynamicMappingRestService dynamicMappingRestService, DirectoryRestService directoryRestService) {
         super(directoryRestService);
         this.dynamicMappingRestService = dynamicMappingRestService;
+    }
+
+    @Override
+    public List<DirectoryElementType> getElementTypes() {
+        return List.of(DYNAMIC_MAPPING);
     }
 
     @Override

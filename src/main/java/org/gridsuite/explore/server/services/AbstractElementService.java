@@ -6,6 +6,7 @@
  */
 package org.gridsuite.explore.server.services;
 
+import org.gridsuite.explore.server.dto.DirectoryElementType;
 import org.gridsuite.explore.server.dto.ElementAttributes;
 import org.gridsuite.explore.server.services.directory.DirectoryRestService;
 
@@ -18,10 +19,12 @@ import java.util.stream.Collectors;
  * handles the default behavior of directory elements. Service specific behaviors should override those functions
  * @author Jacques Borsenberger <jacques.borsenberger at rte-france.com>
  */
-public abstract class AbstractElementsService {
-    public DirectoryRestService directoryRestService;
+public abstract class AbstractElementService {
+    protected final DirectoryRestService directoryRestService;
 
-    protected AbstractElementsService(DirectoryRestService directoryRestService) {
+    public abstract List<DirectoryElementType> getElementTypes();
+
+    protected AbstractElementService(DirectoryRestService directoryRestService) {
         this.directoryRestService = directoryRestService;
     }
 

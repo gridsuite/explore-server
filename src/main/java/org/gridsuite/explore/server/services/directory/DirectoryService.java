@@ -6,22 +6,28 @@
  */
 package org.gridsuite.explore.server.services.directory;
 
-import org.gridsuite.explore.server.services.*;
+import org.gridsuite.explore.server.dto.DirectoryElementType;
+import org.gridsuite.explore.server.services.AbstractElementService;
 import org.springframework.stereotype.Service;
 
-import java.util.*;
+import java.util.List;
+import java.util.UUID;
 
 import static org.gridsuite.explore.server.dto.DirectoryElementType.DIRECTORY;
 
 /**
  * @author Etienne Homer <etienne.homer at rte-france.com>
  */
-@DirectoryElementTypes(DIRECTORY)
 @Service
-public class DirectoryService extends AbstractElementsService {
+public class DirectoryService extends AbstractElementService {
 
     public DirectoryService(DirectoryRestService directoryRestService) {
         super(directoryRestService);
+    }
+
+    @Override
+    public List<DirectoryElementType> getElementTypes() {
+        return List.of(DIRECTORY);
     }
 
     @Override

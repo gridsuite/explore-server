@@ -6,8 +6,8 @@
  */
 package org.gridsuite.explore.server.services.filter;
 
-import org.gridsuite.explore.server.services.AbstractElementsService;
-import org.gridsuite.explore.server.services.DirectoryElementTypes;
+import org.gridsuite.explore.server.dto.DirectoryElementType;
+import org.gridsuite.explore.server.services.AbstractElementService;
 import org.gridsuite.explore.server.services.directory.DirectoryRestService;
 import org.springframework.stereotype.Service;
 
@@ -20,14 +20,18 @@ import static org.gridsuite.explore.server.dto.DirectoryElementType.FILTER;
 /**
  * @author Etienne Homer <etienne.homer at rte-france.com>
  */
-@DirectoryElementTypes(FILTER)
 @Service
-public class FilterService extends AbstractElementsService {
+public class FilterService extends AbstractElementService {
     FilterRestService filterRestService;
 
     public FilterService(FilterRestService filterRestService, DirectoryRestService directoryRestService) {
         super(directoryRestService);
         this.filterRestService = filterRestService;
+    }
+
+    @Override
+    public List<DirectoryElementType> getElementTypes() {
+        return List.of(FILTER);
     }
 
     @Override

@@ -19,6 +19,7 @@ import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMock
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 
 import java.util.List;
 import java.util.UUID;
@@ -38,7 +39,7 @@ class ExploreServiceExceptionTest {
     @MockitoBean
     private DirectoryRestService directoryRestService;
 
-    @MockitoBean
+    @MockitoSpyBean
     private FilterService filterService;
 
     @MockitoBean
@@ -47,7 +48,7 @@ class ExploreServiceExceptionTest {
     @Autowired
     private ExploreService exploreService;
 
-    @MockitoBean
+    @MockitoSpyBean
     private NetworkModificationService networkModificationService;
 
     @MockitoBean
