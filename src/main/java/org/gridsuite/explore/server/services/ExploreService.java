@@ -75,7 +75,7 @@ public class ExploreService {
     private final UserAdminService userAdminService;
     private final SingleLineDiagramRestService singleLineDiagramRestService;
 
-    private final Map<DirectoryElementType, AbstractElementService> elementServicesByType = new HashMap<>();
+    private final Map<DirectoryElementType, AbstractElementService> elementServicesByType = new EnumMap<>(DirectoryElementType.class);
 
     public ExploreService(
             List<AbstractElementService> elementServices,

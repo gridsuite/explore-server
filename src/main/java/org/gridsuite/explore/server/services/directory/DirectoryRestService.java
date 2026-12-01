@@ -37,14 +37,13 @@ public class DirectoryRestService {
 
     private static final String DIRECTORIES_SERVER_ROOT_PATH = DELIMITER + DIRECTORY_SERVER_API_VERSION;
 
-    private static final String DIRECTORIES_SERVER_DIRECTORIES_ROOT_PATH = DIRECTORIES_SERVER_ROOT_PATH + DELIMITER
-            + "directories";
+    private static final String ROOT_DIRECTORIES_PATH = DIRECTORIES_SERVER_ROOT_PATH + DELIMITER + "root-directories";
 
-    private static final String ELEMENTS_SERVER_ROOT_PATH = DELIMITER + DIRECTORY_SERVER_API_VERSION + DELIMITER
-            + "elements";
+    private static final String DIRECTORIES_PATH = DIRECTORIES_SERVER_ROOT_PATH + DELIMITER + "directories";
 
-    private static final String ELEMENTS_SERVER_ELEMENT_PATH = ELEMENTS_SERVER_ROOT_PATH + DELIMITER
-            + "{elementUuid}";
+    private static final String ELEMENTS_PATH = DELIMITER + DIRECTORY_SERVER_API_VERSION + DELIMITER + "elements";
+
+    private static final String ELEMENT_PATH = ELEMENTS_PATH + DELIMITER + "{elementUuid}";
 
     private static final String PARAM_IDS = "ids";
     private static final String PARAM_ACCESS_TYPE = "accessType";
@@ -70,7 +69,7 @@ public class DirectoryRestService {
 
     public String getRootDirectories(List<String> types) {
         String path = UriComponentsBuilder
-                .fromPath(DIRECTORIES_SERVER_ROOT_PATH + "/root-directories")
+                .fromPath(ROOT_DIRECTORIES_PATH)
                 .queryParam(PARAM_ELEMENT_TYPES, types)
                 .toUriString();
 
@@ -82,7 +81,7 @@ public class DirectoryRestService {
 
     public String createRootDirectory(String rootDirectoryAttributes) {
         String path = UriComponentsBuilder
-                .fromPath(DIRECTORIES_SERVER_ROOT_PATH + "/root-directories")
+                .fromPath(ROOT_DIRECTORIES_PATH)
                 .toUriString();
 
         return restClient.post()
@@ -110,7 +109,7 @@ public class DirectoryRestService {
      * element itself, and unknown elements are absent from the result.
      */
     public Map<UUID, List<ElementAttributes>> getElementsPaths(List<UUID> elementUuids) {
-        String path = UriComponentsBuilder.fromPath(ELEMENTS_SERVER_ROOT_PATH + "/paths")
+        String path = UriComponentsBuilder.fromPath(ELEMENTS_PATH + "/paths")
                 .queryParam(PARAM_IDS, elementUuids)
                 .buildAndExpand()
                 .toUriString();
@@ -125,7 +124,7 @@ public class DirectoryRestService {
 
     public HttpStatusCode rootDirectoryExists(String directoryName) {
         String path = UriComponentsBuilder
-                .fromPath(DIRECTORIES_SERVER_ROOT_PATH + "/root-directories")
+                .fromPath(ROOT_DIRECTORIES_PATH)
                 .queryParam(PARAM_DIRECTORY_NAME, directoryName)
                 .toUriString();
 
@@ -138,7 +137,7 @@ public class DirectoryRestService {
 
     public String getNameCandidate(UUID directoryUuid, String elementName, String type) {
         String path = UriComponentsBuilder
-                .fromPath(DIRECTORIES_SERVER_DIRECTORIES_ROOT_PATH + "/{directoryUuid}/{elementName}/newNameCandidate")
+                .fromPath(DIRECTORIES_PATH + "/{directoryUuid}/{elementName}/newNameCandidate")
                 .queryParam(PARAM_TYPE, type)
                 .buildAndExpand(directoryUuid, elementName)
                 .toUriString();
@@ -168,7 +167,7 @@ public class DirectoryRestService {
 
     public ElementAttributes createElementWithNewName(ElementAttributes elementAttributes, UUID directoryUuid, boolean allowNewName) {
         String path = UriComponentsBuilder
-                .fromPath(DIRECTORIES_SERVER_DIRECTORIES_ROOT_PATH + "/{directoryUuid}/elements?allowNewName={allowNewName}")
+                .fromPath(DIRECTORIES_PATH + "/{directoryUuid}/elements?allowNewName={allowNewName}")
                 .buildAndExpand(directoryUuid, allowNewName)
                 .toUriString();
 
@@ -182,7 +181,7 @@ public class DirectoryRestService {
 
     public ElementAttributes duplicateElement(UUID elementUuid, UUID newElementUuid, UUID targetDirectoryId, DirectoryElementStatus newElementStatus) {
         UriComponentsBuilder uri = UriComponentsBuilder
-                .fromPath(ELEMENTS_SERVER_ROOT_PATH + DELIMITER + "{uuid}" + DELIMITER + "duplicate")
+                .fromPath(ELEMENTS_PATH + DELIMITER + "{uuid}" + DELIMITER + "duplicate")
                 .queryParam("newElementUuid", newElementUuid)
                 .queryParam("newElementStatus", newElementStatus);
         if (targetDirectoryId != null) {
@@ -199,7 +198,7 @@ public class DirectoryRestService {
 
     public void deleteDirectoryElement(UUID elementUuid) {
         String path = UriComponentsBuilder
-                .fromPath(ELEMENTS_SERVER_ELEMENT_PATH)
+                .fromPath(ELEMENT_PATH)
                 .buildAndExpand(elementUuid)
                 .toUriString();
 
@@ -212,7 +211,7 @@ public class DirectoryRestService {
     public void deleteElementsFromDirectory(List<UUID> elementUuids, UUID parentDirectoryUuid) {
         var ids = elementUuids.stream().map(UUID::toString).collect(Collectors.joining(","));
         String path = UriComponentsBuilder
-                .fromPath(ELEMENTS_SERVER_ROOT_PATH)
+                .fromPath(ELEMENTS_PATH)
                 .queryParam(PARAM_IDS, ids)
                 .queryParam("parentDirectoryUuid", parentDirectoryUuid)
                 .buildAndExpand()
@@ -226,7 +225,7 @@ public class DirectoryRestService {
 
     public ElementAttributes getElementInfos(UUID elementUuid) {
         String path = UriComponentsBuilder
-                .fromPath(ELEMENTS_SERVER_ELEMENT_PATH)
+                .fromPath(ELEMENT_PATH)
                 .buildAndExpand(elementUuid)
                 .toUriString();
 
@@ -248,7 +247,7 @@ public class DirectoryRestService {
      */
     public List<ElementAttributes> getElementsInfos(List<UUID> elementsUuids, List<String> elementTypes, boolean strictMode) {
         var ids = elementsUuids.stream().map(UUID::toString).collect(Collectors.joining(","));
-        String path = UriComponentsBuilder.fromPath(ELEMENTS_SERVER_ROOT_PATH).toUriString() + "?ids=" + ids;
+        String path = UriComponentsBuilder.fromPath(ELEMENTS_PATH).toUriString() + "?ids=" + ids;
 
         if (!strictMode) {
             path += "&strictMode=false";
@@ -282,7 +281,7 @@ public class DirectoryRestService {
     }
 
     public List<ElementAttributes> getDirectoryElements(UUID directoryUuid, List<String> types, Boolean recursive) {
-        UriComponentsBuilder builder = UriComponentsBuilder.fromPath(DIRECTORIES_SERVER_DIRECTORIES_ROOT_PATH + "/{directoryUuid}/elements");
+        UriComponentsBuilder builder = UriComponentsBuilder.fromPath(DIRECTORIES_PATH + "/{directoryUuid}/elements");
         if (types != null) {
             builder.queryParam(PARAM_ELEMENT_TYPES, types);
         }
@@ -302,7 +301,7 @@ public class DirectoryRestService {
 
     public Map<UUID, String> getElementsName(List<UUID> ids) {
         String path = UriComponentsBuilder
-                .fromPath(ELEMENTS_SERVER_ROOT_PATH + "/names")
+                .fromPath(ELEMENTS_PATH + "/names")
                 .queryParam(PARAM_IDS, ids)
                 .queryParam("strictMode", false)
                 .buildAndExpand()
@@ -316,7 +315,7 @@ public class DirectoryRestService {
 
     public void updateElement(UUID elementUuid, ElementAttributes elementAttributes) {
         String path = UriComponentsBuilder
-                .fromPath(ELEMENTS_SERVER_ELEMENT_PATH)
+                .fromPath(ELEMENT_PATH)
                 .buildAndExpand(elementUuid)
                 .toUriString();
 
@@ -330,7 +329,7 @@ public class DirectoryRestService {
 
     public void moveElementsDirectory(List<UUID> elementsUuids, UUID targetDirectoryUuid) {
         String path = UriComponentsBuilder
-                .fromPath(ELEMENTS_SERVER_ROOT_PATH)
+                .fromPath(ELEMENTS_PATH)
                 .queryParam(PARAM_TARGET_DIRECTORY_UUID, targetDirectoryUuid)
                 .toUriString();
 
@@ -349,7 +348,7 @@ public class DirectoryRestService {
     public void checkPermission(List<UUID> elementUuids, UUID targetDirectoryUuid, PermissionType permissionType, boolean recursiveCheck) {
         String ids = elementUuids.stream().map(UUID::toString).collect(Collectors.joining(","));
 
-        String path = UriComponentsBuilder.fromPath(ELEMENTS_SERVER_ROOT_PATH + "/authorized")
+        String path = UriComponentsBuilder.fromPath(ELEMENTS_PATH + "/authorized")
                 .queryParam(PARAM_ACCESS_TYPE, permissionType)
                 .queryParam(PARAM_IDS, ids)
                 .queryParam(PARAM_TARGET_DIRECTORY_UUID, targetDirectoryUuid)
@@ -365,7 +364,7 @@ public class DirectoryRestService {
 
     public List<PermissionDTO> getDirectoryPermissions(UUID directoryUuid) {
         String path = UriComponentsBuilder
-                .fromPath(DIRECTORIES_SERVER_DIRECTORIES_ROOT_PATH + "/{directoryUuid}/permissions")
+                .fromPath(DIRECTORIES_PATH + "/{directoryUuid}/permissions")
                 .buildAndExpand(directoryUuid)
                 .toUriString();
 
@@ -377,7 +376,7 @@ public class DirectoryRestService {
 
     public void setDirectoryPermissions(UUID directoryUuid, List<PermissionDTO> permissions) {
         String path = UriComponentsBuilder
-                .fromPath(DIRECTORIES_SERVER_DIRECTORIES_ROOT_PATH + "/{directoryUuid}/permissions")
+                .fromPath(DIRECTORIES_PATH + "/{directoryUuid}/permissions")
                 .buildAndExpand(directoryUuid)
                 .toUriString();
 
@@ -395,7 +394,7 @@ public class DirectoryRestService {
         }
         var ids = elementUuids.stream().map(UUID::toString).collect(Collectors.joining(","));
         String path = UriComponentsBuilder
-                .fromPath(ELEMENTS_SERVER_ROOT_PATH)
+                .fromPath(ELEMENTS_PATH)
                 .queryParam(PARAM_IDS, ids)
                 .queryParam(PARAM_STATUS, status)
                 .buildAndExpand()
@@ -409,7 +408,7 @@ public class DirectoryRestService {
 
     public UUID getParentDirectoryUuid(UUID elementUuid) {
         String path = UriComponentsBuilder
-                .fromPath(ELEMENTS_SERVER_ELEMENT_PATH + "/parentId")
+                .fromPath(ELEMENT_PATH + "/parentId")
                 .buildAndExpand(elementUuid)
                 .toUriString();
 
