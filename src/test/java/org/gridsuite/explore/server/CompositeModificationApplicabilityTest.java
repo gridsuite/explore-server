@@ -21,6 +21,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.cloud.stream.binder.test.OutputDestination;
 import org.springframework.cloud.stream.binder.test.TestChannelBinderConfiguration;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
@@ -40,7 +41,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class CompositeModificationApplicabilityTest {
 
     private static final String APPLICABILITY_PATH = "/v1/network-modifications/root-network-applicability";
-    private static final String ACTIVATION_PATH = "/v1/network-modifications";
+    private static final String ACTIVATION_PATH = "/v1/network-modifications/activation";
     private static final UUID COMPOSITE_UUID = UUID.randomUUID();
     private static final UUID FIRST_UUID = UUID.randomUUID();
     private static final UUID SECOND_UUID = UUID.randomUUID();
@@ -77,15 +78,17 @@ class CompositeModificationApplicabilityTest {
 
     @Test
     void testUpdateRootNetworkApplicability() throws Exception {
-        mockMvc.perform(put("/v1/explore/composite-modifications/{id}/root-network-applicability", COMPOSITE_UUID)
+        mockMvc.perform(put("/v1/explore/composite-modifications/{id}/network-modifications/root-network-applicability", COMPOSITE_UUID)
                         .header(HEADER_USER_ID, USER_ID)
-                        .param("uuids", FIRST_UUID.toString(), SECOND_UUID.toString())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("[\"" + FIRST_UUID + "\", \"" + SECOND_UUID + "\"]")
                         .param("rootNetworkTag", "R1")
                         .param("applicable", "false"))
                 .andExpect(status().isOk());
 
         wireMockServer.verify(1, WireMock.putRequestedFor(WireMock.urlPathEqualTo(APPLICABILITY_PATH))
-                .withQueryParam("uuids", WireMock.havingExactly(FIRST_UUID.toString(), SECOND_UUID.toString()))
+                .withHeader("Content-Type", WireMock.containing(MediaType.APPLICATION_JSON_VALUE))
+                .withRequestBody(WireMock.equalToJson("[\"" + FIRST_UUID + "\", \"" + SECOND_UUID + "\"]"))
                 .withQueryParam("rootNetworkTag", WireMock.equalTo("R1"))
                 .withQueryParam("applicable", WireMock.equalTo("false"))
                 .withHeader(HEADER_USER_ID, WireMock.equalTo(USER_ID)));
@@ -96,9 +99,10 @@ class CompositeModificationApplicabilityTest {
     void testUpdateRootNetworkApplicabilityFailureIsNotNotified() throws Exception {
         wireMockServer.stubFor(WireMock.put(WireMock.urlPathEqualTo(APPLICABILITY_PATH)).willReturn(WireMock.forbidden()));
 
-        mockMvc.perform(put("/v1/explore/composite-modifications/{id}/root-network-applicability", COMPOSITE_UUID)
+        mockMvc.perform(put("/v1/explore/composite-modifications/{id}/network-modifications/root-network-applicability", COMPOSITE_UUID)
                         .header(HEADER_USER_ID, USER_ID)
-                        .param("uuids", FIRST_UUID.toString())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("[\"" + FIRST_UUID + "\"]")
                         .param("rootNetworkTag", "R1")
                         .param("applicable", "true"))
                 .andExpect(status().isForbidden());
@@ -110,12 +114,14 @@ class CompositeModificationApplicabilityTest {
     void testUpdateCompositeModificationActivation() throws Exception {
         mockMvc.perform(put("/v1/explore/composite-modifications/{id}/network-modifications/activation", COMPOSITE_UUID)
                         .header(HEADER_USER_ID, USER_ID)
-                        .param("uuids", FIRST_UUID.toString(), SECOND_UUID.toString())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("[\"" + FIRST_UUID + "\", \"" + SECOND_UUID + "\"]")
                         .param("active", "false"))
                 .andExpect(status().isOk());
 
         wireMockServer.verify(1, WireMock.putRequestedFor(WireMock.urlPathEqualTo(ACTIVATION_PATH))
-                .withQueryParam("uuids", WireMock.havingExactly(FIRST_UUID.toString(), SECOND_UUID.toString()))
+                .withHeader("Content-Type", WireMock.containing(MediaType.APPLICATION_JSON_VALUE))
+                .withRequestBody(WireMock.equalToJson("[\"" + FIRST_UUID + "\", \"" + SECOND_UUID + "\"]"))
                 .withQueryParam("active", WireMock.equalTo("false"))
                 .withHeader(HEADER_USER_ID, WireMock.equalTo(USER_ID)));
         TestUtils.assertElementUpdatedSent(output, COMPOSITE_UUID, USER_ID);
@@ -127,7 +133,8 @@ class CompositeModificationApplicabilityTest {
 
         mockMvc.perform(put("/v1/explore/composite-modifications/{id}/network-modifications/activation", COMPOSITE_UUID)
                         .header(HEADER_USER_ID, USER_ID)
-                        .param("uuids", FIRST_UUID.toString())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("[\"" + FIRST_UUID + "\"]")
                         .param("active", "true"))
                 .andExpect(status().isForbidden());
 
