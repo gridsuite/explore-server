@@ -6,6 +6,7 @@
  */
 package org.gridsuite.explore.server;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.github.tomakehurst.wiremock.WireMockServer;
 import com.github.tomakehurst.wiremock.client.WireMock;
 import com.powsybl.ws.commons.security.AllowAllAuthTestConfiguration;
@@ -26,6 +27,7 @@ import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
+import java.util.List;
 import java.util.UUID;
 
 import static com.github.tomakehurst.wiremock.core.WireMockConfiguration.wireMockConfig;
@@ -49,6 +51,9 @@ class CompositeModificationApplicabilityTest {
 
     @Autowired
     private MockMvc mockMvc;
+
+    @Autowired
+    private ObjectMapper objectMapper;
 
     @Autowired
     private NetworkModificationService networkModificationService;
@@ -81,14 +86,14 @@ class CompositeModificationApplicabilityTest {
         mockMvc.perform(put("/v1/explore/composite-modifications/{id}/network-modifications/root-network-applicability", COMPOSITE_UUID)
                         .header(HEADER_USER_ID, USER_ID)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("[\"" + FIRST_UUID + "\", \"" + SECOND_UUID + "\"]")
+                        .content(objectMapper.writeValueAsString(List.of(FIRST_UUID, SECOND_UUID)))
                         .param("rootNetworkTag", "R1")
                         .param("applicable", "false"))
                 .andExpect(status().isOk());
 
         wireMockServer.verify(1, WireMock.putRequestedFor(WireMock.urlPathEqualTo(APPLICABILITY_PATH))
                 .withHeader("Content-Type", WireMock.containing(MediaType.APPLICATION_JSON_VALUE))
-                .withRequestBody(WireMock.equalToJson("[\"" + FIRST_UUID + "\", \"" + SECOND_UUID + "\"]"))
+                .withRequestBody(WireMock.equalToJson(objectMapper.writeValueAsString(List.of(FIRST_UUID, SECOND_UUID))))
                 .withQueryParam("rootNetworkTag", WireMock.equalTo("R1"))
                 .withQueryParam("applicable", WireMock.equalTo("false"))
                 .withHeader(HEADER_USER_ID, WireMock.equalTo(USER_ID)));
@@ -102,7 +107,7 @@ class CompositeModificationApplicabilityTest {
         mockMvc.perform(put("/v1/explore/composite-modifications/{id}/network-modifications/root-network-applicability", COMPOSITE_UUID)
                         .header(HEADER_USER_ID, USER_ID)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("[\"" + FIRST_UUID + "\"]")
+                        .content(objectMapper.writeValueAsString(List.of(FIRST_UUID)))
                         .param("rootNetworkTag", "R1")
                         .param("applicable", "true"))
                 .andExpect(status().isForbidden());
@@ -115,13 +120,13 @@ class CompositeModificationApplicabilityTest {
         mockMvc.perform(put("/v1/explore/composite-modifications/{id}/network-modifications/activation", COMPOSITE_UUID)
                         .header(HEADER_USER_ID, USER_ID)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("[\"" + FIRST_UUID + "\", \"" + SECOND_UUID + "\"]")
+                        .content(objectMapper.writeValueAsString(List.of(FIRST_UUID, SECOND_UUID)))
                         .param("active", "false"))
                 .andExpect(status().isOk());
 
         wireMockServer.verify(1, WireMock.putRequestedFor(WireMock.urlPathEqualTo(ACTIVATION_PATH))
                 .withHeader("Content-Type", WireMock.containing(MediaType.APPLICATION_JSON_VALUE))
-                .withRequestBody(WireMock.equalToJson("[\"" + FIRST_UUID + "\", \"" + SECOND_UUID + "\"]"))
+                .withRequestBody(WireMock.equalToJson(objectMapper.writeValueAsString(List.of(FIRST_UUID, SECOND_UUID))))
                 .withQueryParam("active", WireMock.equalTo("false"))
                 .withHeader(HEADER_USER_ID, WireMock.equalTo(USER_ID)));
         TestUtils.assertElementUpdatedSent(output, COMPOSITE_UUID, USER_ID);
@@ -134,7 +139,7 @@ class CompositeModificationApplicabilityTest {
         mockMvc.perform(put("/v1/explore/composite-modifications/{id}/network-modifications/activation", COMPOSITE_UUID)
                         .header(HEADER_USER_ID, USER_ID)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("[\"" + FIRST_UUID + "\"]")
+                        .content(objectMapper.writeValueAsString(List.of(FIRST_UUID)))
                         .param("active", "true"))
                 .andExpect(status().isForbidden());
 
