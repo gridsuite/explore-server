@@ -444,6 +444,8 @@ class ExploreTest {
                             .body(GENERIC_STRING).build();
                 } else if (path.matches("/v1/network-composite-modifications/.*") && "PUT".equals(request.getMethod())) {
                     return new MockResponse.Builder().code(200).build();
+                } else if (path.matches("/v1/network-modifications/" + MODIFICATION_UUID + "/name-and-description") && "PUT".equals(request.getMethod())) {
+                    return new MockResponse.Builder().code(200).build();
                 } else if (path.matches("/v1/network-composite-modifications")) {
                     return new MockResponse.Builder().code(200).headers(Headers.of(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE))
                             .body(compositeModificationIdAsString).build();
@@ -1119,6 +1121,8 @@ class ExploreTest {
 
     @Test
     void testCreateNetworkCompositeModifications() throws Exception {
+        doReturn(new ElementAttributes(MODIFICATION_UUID, "nameModif", MODIFICATION, USER1, 0, null))
+                .when(directoryService).getElementInfos(MODIFICATION_UUID);
         List<UUID> modificationUuids = Arrays.asList(MODIFICATION_UUID, UUID.randomUUID());
         MvcResult result = mockMvc.perform(post("/v1/explore/composite-modifications?name={name}&description={description}&parentDirectoryUuid={parentDirectoryUuid}",
                 "nameModif", "descModif", PARENT_DIRECTORY_UUID)
@@ -1130,6 +1134,27 @@ class ExploreTest {
             .andReturn();
 
         assertEquals(MODIFICATION_UUID, getResponseUuid(result));
+        // same name in the directory: the network modification name is left unchanged
+        var requests = TestUtils.getRequestsWithBodyDone(2, server);
+        assertTrue(requests.stream().noneMatch(r -> r.getPath().contains("/name-and-description")));
+    }
+
+    @Test
+    void testCreateNetworkCompositeModificationsWithNewNameFromDirectory() throws Exception {
+        // the directory server renames the element to avoid a name conflict
+        doReturn(new ElementAttributes(MODIFICATION_UUID, "nameModif (1)", MODIFICATION, USER1, 0, null))
+                .when(directoryService).getElementInfos(MODIFICATION_UUID);
+        mockMvc.perform(post("/v1/explore/composite-modifications?name={name}&description={description}&parentDirectoryUuid={parentDirectoryUuid}",
+                "nameModif", "descModif", PARENT_DIRECTORY_UUID)
+                .param("rootNetworkTags", "PH1")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(mapper.writeValueAsString(List.of(MODIFICATION_UUID)))
+        ).andExpect(status().isOk());
+
+        // the network modification takes the directory name, which is the indexed one
+        var requests = TestUtils.getRequestsWithBodyDone(3, server);
+        assertTrue(requests.stream().anyMatch(r -> r.getPath().equals("/v1/network-modifications/" + MODIFICATION_UUID + "/name-and-description")
+                && r.getBody().contains("\"name\":\"nameModif (1)\"")));
     }
 
     @Test
@@ -1426,6 +1451,26 @@ class ExploreTest {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(mapper.writeValueAsString(elementAttributes))
         ).andExpect(status().isOk());
+
+        // the directory element name is updated too, as it is the indexed name used by the search
+        verify(directoryService).updateElement(eq(ELEMENT_COMPOSITE_UUID), argThat(attributes -> "new Name".equals(attributes.getElementName())));
+    }
+
+    @Test
+    void testUpdateModificationNameInSharedComposite() throws Exception {
+        // a modification inside a shared composite: the directory element is the parent composite and keeps its name
+        ElementAttributes elementAttributes = new ElementAttributes();
+        elementAttributes.setElementUuid(ELEMENT_COMPOSITE_UUID);
+        elementAttributes.setElementName("new Name");
+        UUID sharedParentUuid = ELEMENT_UUID;
+        doReturn(new ElementAttributes(sharedParentUuid, "a shared composite", MODIFICATION, USER1, 0, null))
+                .when(directoryService).getElementInfos(sharedParentUuid);
+        mockMvc.perform(put("/v1/explore/elements/{id}", sharedParentUuid)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(mapper.writeValueAsString(elementAttributes))
+        ).andExpect(status().isOk());
+
+        verify(directoryService, never()).updateElement(any(), any());
     }
 
     @Test
