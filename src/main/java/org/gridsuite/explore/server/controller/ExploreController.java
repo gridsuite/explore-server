@@ -506,7 +506,7 @@ public class ExploreController {
     }
 
     @DeleteMapping(value = "/explore/composite-modifications/{compositeId}/root-network-tags")
-    @Operation(summary = "Delete root network tags no study uses anymore from a composite modification")
+    @Operation(summary = "Delete unused root network tags from a composite modification")
     @ApiResponses(value = {
         @ApiResponse(responseCode = "200", description = "The root network tags have been deleted"),
         @ApiResponse(responseCode = "409", description = "A study still uses the composite modification with one of the root network tags"),
