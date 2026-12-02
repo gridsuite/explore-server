@@ -175,7 +175,7 @@ public class NetworkModificationService implements IDirectoryElementsService {
     public void deleteRootNetworkTags(List<UUID> modificationUuids, List<String> rootNetworkTags) {
         String path = UriComponentsBuilder.fromPath(DELIMITER + NETWORK_MODIFICATION_API_VERSION + DELIMITER + NETWORK_MODIFICATIONS_PATH + DELIMITER + "root-network-tag")
                 .queryParam(UUIDS, modificationUuids)
-                .queryParam("rootNetworkTags", rootNetworkTags)
+                .queryParam(ROOT_NETWORK_TAGS, rootNetworkTags)
                 .buildAndExpand()
                 .toUriString();
 

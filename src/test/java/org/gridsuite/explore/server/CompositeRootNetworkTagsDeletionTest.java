@@ -8,9 +8,7 @@ package org.gridsuite.explore.server;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.github.tomakehurst.wiremock.WireMockServer;
-import com.github.tomakehurst.wiremock.client.WireMock;
 import com.powsybl.ws.commons.security.AllowAllAuthTestConfiguration;
-import org.gridsuite.explore.server.dto.ElementAttributes;
 import org.gridsuite.explore.server.dto.NodeInfos;
 import org.gridsuite.explore.server.dto.ReferenceAttributes;
 import org.gridsuite.explore.server.dto.ReferenceContainer;
@@ -18,6 +16,9 @@ import org.gridsuite.explore.server.services.DirectoryService;
 import org.gridsuite.explore.server.services.NetworkModificationService;
 import org.gridsuite.explore.server.services.StudyService;
 import org.gridsuite.explore.server.utils.TestUtils;
+import org.gridsuite.explore.server.utils.wiremock.DirectoryServerStubs;
+import org.gridsuite.explore.server.utils.wiremock.NetworkModificationServerStubs;
+import org.gridsuite.explore.server.utils.wiremock.StudyServerStubs;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -27,7 +28,6 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.cloud.stream.binder.test.OutputDestination;
 import org.springframework.cloud.stream.binder.test.TestChannelBinderConfiguration;
 import org.springframework.context.annotation.Import;
-import org.springframework.http.MediaType;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -56,11 +56,6 @@ class CompositeRootNetworkTagsDeletionTest {
     private static final UUID STUDY_UUID = UUID.randomUUID();
     private static final String USER_ID = "userId";
 
-    private static final String COMPOSITE_ELEMENT_PATH = "/v1/elements/" + COMPOSITE_UUID;
-    private static final String NODES_INFOS_PATH = "/v1/nodes/infos";
-    private static final String ROOT_NETWORK_TAGS_PATH = "/v1/studies/root-network-tags";
-    private static final String ROOT_NETWORK_TAG_DELETION_PATH = "/v1/network-modifications/root-network-tag";
-
     @Autowired
     private MockMvc mockMvc;
 
@@ -80,6 +75,9 @@ class CompositeRootNetworkTagsDeletionTest {
     private OutputDestination output;
 
     private WireMockServer wireMockServer;
+    private DirectoryServerStubs directoryServerStubs;
+    private StudyServerStubs studyServerStubs;
+    private NetworkModificationServerStubs networkModificationServerStubs;
 
     @BeforeEach
     void setUp() {
@@ -88,7 +86,10 @@ class CompositeRootNetworkTagsDeletionTest {
         directoryService.setDirectoryServerBaseUri(wireMockServer.baseUrl());
         studyService.setStudyServerBaseUri(wireMockServer.baseUrl());
         networkModificationService.setNetworkModificationServerBaseUri(wireMockServer.baseUrl());
-        wireMockServer.stubFor(WireMock.delete(WireMock.urlPathEqualTo(ROOT_NETWORK_TAG_DELETION_PATH)).willReturn(WireMock.ok()));
+        directoryServerStubs = new DirectoryServerStubs(wireMockServer, objectMapper);
+        studyServerStubs = new StudyServerStubs(wireMockServer, objectMapper);
+        networkModificationServerStubs = new NetworkModificationServerStubs(wireMockServer);
+        networkModificationServerStubs.stubDeleteRootNetworkTags();
         output.clear();
     }
 
@@ -97,43 +98,28 @@ class CompositeRootNetworkTagsDeletionTest {
         wireMockServer.stop();
     }
 
-    private void stubCompositeReferences(ReferenceAttributes... references) throws Exception {
-        ElementAttributes composite = new ElementAttributes(COMPOSITE_UUID, "composite", "MODIFICATION", "owner", 0L, null);
-        composite.setReferences(List.of(references));
-        wireMockServer.stubFor(WireMock.get(WireMock.urlPathEqualTo(COMPOSITE_ELEMENT_PATH))
-                .willReturn(WireMock.ok(objectMapper.writeValueAsString(composite))
-                        .withHeader("Content-Type", MediaType.APPLICATION_JSON_VALUE)));
-    }
-
     @Test
     void testDeleteRootNetworkTagsNoStudyUses() throws Exception {
-        stubCompositeReferences();
+        directoryServerStubs.stubElementReferences(COMPOSITE_UUID);
 
         mockMvc.perform(delete("/v1/explore/composite-modifications/{id}/root-network-tags", COMPOSITE_UUID)
                         .header(HEADER_USER_ID, USER_ID)
                         .param("rootNetworkTags", "R1", "R2"))
                 .andExpect(status().isOk());
 
-        wireMockServer.verify(1, WireMock.deleteRequestedFor(WireMock.urlPathEqualTo(ROOT_NETWORK_TAG_DELETION_PATH))
-                .withQueryParam("uuids", WireMock.equalTo(COMPOSITE_UUID.toString()))
-                .withQueryParam("groupUuids", WireMock.absent())
-                .withQueryParam("rootNetworkTags", WireMock.havingExactly("R1", "R2")));
+        networkModificationServerStubs.verifyDeleteRootNetworkTags(COMPOSITE_UUID, "R1", "R2");
         TestUtils.assertElementUpdatedSent(output, COMPOSITE_UUID, USER_ID);
     }
 
     @Test
     void testDeleteRootNetworkTagsStillUsedIsRefused() throws Exception {
-        stubCompositeReferences(ReferenceAttributes.builder()
+        directoryServerStubs.stubElementReferences(COMPOSITE_UUID, ReferenceAttributes.builder()
                 .referenceId(UUID.randomUUID())
                 .referenceType(ReferenceAttributes.ReferenceType.STUDY_NODE)
                 .referenceContainer(ReferenceContainer.builder().rootContainerId(STUDY_UUID).containerId(NODE_UUID).build())
                 .build());
-        wireMockServer.stubFor(WireMock.get(WireMock.urlPathEqualTo(NODES_INFOS_PATH))
-                .willReturn(WireMock.ok(objectMapper.writeValueAsString(List.of(new NodeInfos(NODE_UUID, "node", STUDY_UUID))))
-                        .withHeader("Content-Type", MediaType.APPLICATION_JSON_VALUE)));
-        wireMockServer.stubFor(WireMock.post(WireMock.urlPathEqualTo(ROOT_NETWORK_TAGS_PATH))
-                .willReturn(WireMock.ok(objectMapper.writeValueAsString(Map.of(STUDY_UUID, List.of("R1"))))
-                        .withHeader("Content-Type", MediaType.APPLICATION_JSON_VALUE)));
+        studyServerStubs.stubNodesInfos(new NodeInfos(NODE_UUID, "node", STUDY_UUID));
+        studyServerStubs.stubRootNetworkTags(Map.of(STUDY_UUID, List.of("R1")));
 
         // R2 is no longer used, but R1 still is: nothing is deleted
         mockMvc.perform(delete("/v1/explore/composite-modifications/{id}/root-network-tags", COMPOSITE_UUID)
@@ -143,7 +129,7 @@ class CompositeRootNetworkTagsDeletionTest {
                 .andExpect(jsonPath("$.businessErrorCode").value("explore.rootNetworkTagsInUse"))
                 .andExpect(jsonPath("$.businessErrorValues.tags").value("R1"));
 
-        wireMockServer.verify(0, WireMock.deleteRequestedFor(WireMock.urlPathEqualTo(ROOT_NETWORK_TAG_DELETION_PATH)));
+        networkModificationServerStubs.verifyNoDeleteRootNetworkTags();
         assertNull(output.receive(100, "element.update"));
     }
 }
