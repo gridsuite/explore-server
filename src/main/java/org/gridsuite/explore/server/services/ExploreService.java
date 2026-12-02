@@ -33,7 +33,6 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.util.CollectionUtils;
 import org.springframework.web.client.HttpStatusCodeException;
-import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.util.*;
@@ -777,37 +776,7 @@ public class ExploreService {
         return elements.stream()
                 .collect(Collectors.groupingBy(ElementAttributes::getType))
                 .entrySet().stream()
-                .flatMap(entry -> completeElementsAttributes(entry.getKey(), entry.getValue()).stream())
+                .flatMap(entry -> getElementService(entry.getKey()).completeElementsAttributes(entry.getValue()).stream())
                 .collect(Collectors.toList());
-    }
-
-    private List<ElementAttributes> completeElementsAttributes(String elementType, List<ElementAttributes> elements) {
-        // each service decides how its metadata enrich the element
-        AbstractElementService specificService = getElementService(elementType);
-
-        Map<String, ElementAttributes> baseMetadataById = elements.stream()
-                .collect(Collectors.toMap(e -> e.getElementUuid().toString(), Function.identity()));
-        try {
-            List<UUID> elementsUuids = elements.stream().map(ElementAttributes::getElementUuid).toList();
-            return specificService.getMetadata(elementsUuids).stream()
-                    .map(specificServiceMetadataItem -> specificService.addSpecificMetadata(
-                            baseMetadataById.get(getMetadataItemId(specificServiceMetadataItem)),
-                            specificServiceMetadataItem)
-                    )
-                    .collect(Collectors.toList());
-        } catch (ResourceAccessException _) {
-            LOGGER.warn("{} metadata service is unavailable, returning elements with empty specific metadata", elementType);
-            return elements.stream()
-                    .map(element -> specificService.addSpecificMetadata(element, Map.of()))
-                    .collect(Collectors.toList());
-        }
-    }
-
-    public static String getMetadataItemId(Map<String, Object> metadataItem) {
-        Object id = metadataItem.get("id");
-        if (id == null) {
-            id = metadataItem.getOrDefault("uuid", "");
-        }
-        return id.toString();
     }
 }

@@ -9,10 +9,14 @@ package org.gridsuite.explore.server.services;
 import org.gridsuite.explore.server.dto.DirectoryElementType;
 import org.gridsuite.explore.server.dto.ElementAttributes;
 import org.gridsuite.explore.server.services.directory.DirectoryRestService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.web.client.ResourceAccessException;
 
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
@@ -20,6 +24,8 @@ import java.util.stream.Collectors;
  * @author Jacques Borsenberger <jacques.borsenberger at rte-france.com>
  */
 public abstract class AbstractElementService {
+    private static final Logger LOGGER = LoggerFactory.getLogger(AbstractElementService.class);
+
     protected final DirectoryRestService directoryRestService;
 
     public abstract List<DirectoryElementType> getElementTypes();
@@ -56,5 +62,32 @@ public abstract class AbstractElementService {
     // by default there are no overriden elements : we just return the basic directory elements
     public List<ElementAttributes> overrideElementsAttributes(List<ElementAttributes> elementAttributes) {
         return elementAttributes;
+    }
+
+    public List<ElementAttributes> completeElementsAttributes(List<ElementAttributes> elements) {
+        Map<String, ElementAttributes> baseMetadataById = elements.stream()
+            .collect(Collectors.toMap(e -> e.getElementUuid().toString(), Function.identity()));
+        try {
+            List<UUID> elementsUuids = elements.stream().map(ElementAttributes::getElementUuid).toList();
+            return getMetadata(elementsUuids).stream()
+                .map(specificServiceMetadataItem -> addSpecificMetadata(
+                    baseMetadataById.get(getMetadataItemId(specificServiceMetadataItem)),
+                    specificServiceMetadataItem)
+                )
+                .collect(Collectors.toList());
+        } catch (ResourceAccessException _) {
+            LOGGER.warn("{} metadata service is unavailable, returning elements with empty specific metadata", elements.getFirst().getType());
+            return elements.stream()
+                .map(element -> addSpecificMetadata(element, Map.of()))
+                .collect(Collectors.toList());
+        }
+    }
+
+    private static String getMetadataItemId(Map<String, Object> metadataItem) {
+        Object id = metadataItem.get("id");
+        if (id == null) {
+            id = metadataItem.getOrDefault("uuid", "");
+        }
+        return id.toString();
     }
 }
