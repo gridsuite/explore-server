@@ -487,23 +487,23 @@ public class ExploreController {
         return ResponseEntity.ok().build();
     }
 
-    @PutMapping(value = "/explore/composite-modifications/{compositeId}/network-modifications/activation")
+    @PutMapping(value = "/explore/composite-modifications/{compositeId}/network-modifications/activation", consumes = MediaType.APPLICATION_JSON_VALUE)
     @Operation(summary = "Update the activation of a composite modification")
     @ApiResponses(value = {@ApiResponse(responseCode = "200", description = "The activation has been updated")})
     @PreAuthorize("@authorizationService.canWrite(#compositeId)")
     public ResponseEntity<Void> updateCompositeModificationActivation(@PathVariable UUID compositeId,
-                                                                      @RequestParam("uuids") List<UUID> childrenModificationUuids,
+                                                                      @RequestBody List<UUID> childrenModificationUuids,
                                                                       @RequestParam("active") boolean active) {
         exploreService.updateCompositeModificationActivation(compositeId, childrenModificationUuids, active);
         return ResponseEntity.ok().build();
     }
 
-    @PutMapping(value = "/explore/composite-modifications/{compositeId}/root-network-applicability")
+    @PutMapping(value = "/explore/composite-modifications/{compositeId}/network-modifications/root-network-applicability", consumes = MediaType.APPLICATION_JSON_VALUE)
     @Operation(summary = "Update the applicability on a root network of network modifications of a composite modification")
     @ApiResponses(value = {@ApiResponse(responseCode = "200", description = "The applicability has been updated")})
     @PreAuthorize("@authorizationService.canWrite(#compositeId)")
     public ResponseEntity<Void> updateCompositeModificationApplicability(@PathVariable UUID compositeId,
-                                                                         @RequestParam("uuids") List<UUID> childrenModificationUuids,
+                                                                         @RequestBody List<UUID> childrenModificationUuids,
                                                                          @RequestParam("rootNetworkTag") String rootNetworkTag,
                                                                          @RequestParam("applicable") boolean applicable) {
         exploreService.updateCompositeModificationApplicability(compositeId, childrenModificationUuids, rootNetworkTag, applicable);

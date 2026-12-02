@@ -138,8 +138,7 @@ public class NetworkModificationRestService {
     }
 
     public void updateCompositeModificationActivation(List<UUID> modificationUuids, boolean active) {
-        String path = UriComponentsBuilder.fromPath(DELIMITER + NETWORK_MODIFICATION_API_VERSION + DELIMITER + NETWORK_MODIFICATIONS_PATH)
-                .queryParam(UUIDS, modificationUuids)
+        String path = UriComponentsBuilder.fromPath(DELIMITER + NETWORK_MODIFICATION_API_VERSION + DELIMITER + NETWORK_MODIFICATIONS_PATH + DELIMITER + "activation")
                 .queryParam("active", active)
                 .buildAndExpand()
                 .toUriString();
@@ -148,13 +147,14 @@ public class NetworkModificationRestService {
         restClient.put()
             .uri(networkModificationServerBaseUri + path)
             .header(HEADER_USER_ID, userId)
+            .contentType(MediaType.APPLICATION_JSON)
+            .body(modificationUuids)
             .retrieve()
             .toBodilessEntity();
     }
 
     public void updateRootNetworkApplicability(List<UUID> modificationUuids, String rootNetworkTag, boolean applicable) {
         String path = UriComponentsBuilder.fromPath(DELIMITER + NETWORK_MODIFICATION_API_VERSION + DELIMITER + NETWORK_MODIFICATIONS_PATH + DELIMITER + "root-network-applicability")
-                .queryParam(UUIDS, modificationUuids)
                 .queryParam("rootNetworkTag", rootNetworkTag)
                 .queryParam("applicable", applicable)
                 .buildAndExpand()
@@ -164,6 +164,8 @@ public class NetworkModificationRestService {
         restClient.put()
             .uri(networkModificationServerBaseUri + path)
             .header(HEADER_USER_ID, userId)
+            .contentType(MediaType.APPLICATION_JSON)
+            .body(modificationUuids)
             .retrieve()
             .toBodilessEntity();
     }
