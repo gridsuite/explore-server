@@ -188,7 +188,7 @@ public class ExploreService {
     }
 
     public boolean doesElementNameAlreadyExists(String elementName, UUID parentDirectoryUuid, String elementType, UUID excludedElementUuid) {
-        List<ElementAttributes> elements = getOverridableDirectoryElements(parentDirectoryUuid, List.of(elementType), false);
+        List<ElementAttributes> elements = getDirectoryElements(parentDirectoryUuid, List.of(elementType), false);
         if (elements.isEmpty()) {
             return false;
         }
@@ -537,7 +537,7 @@ public class ExploreService {
 
     }
 
-    public Map<UUID, String> getElementsName(List<UUID> ids, String type) {
+    public Map<UUID, String> getElementsNames(List<UUID> ids, String type) {
         if (type != null) {
             return getElementService(type).getNames(ids);
         } else {
@@ -748,12 +748,12 @@ public class ExploreService {
     /**
      * returns the directory elements from directory service but possibly overriden with some specific data hold by the objects that override basic elements data
      */
-    public List<ElementAttributes> getOverridableDirectoryElements(UUID directoryUuid, List<String> types, Boolean recursive) {
+    public List<ElementAttributes> getDirectoryElements(UUID directoryUuid, List<String> types, Boolean recursive) {
         return directoryRestService.getDirectoryElements(directoryUuid, types, recursive)
                 .stream()
                 .collect(Collectors.groupingBy(ElementAttributes::getType))
                 .entrySet().stream()
-                .map(entry -> getElementService(entry.getKey()).overrideBasicDirectoryElements(entry.getValue()))
+                .map(entry -> getElementService(entry.getKey()).overrideElementsAttributes(entry.getValue()))
                 .flatMap(List::stream)
                 .collect(Collectors.toList());
     }

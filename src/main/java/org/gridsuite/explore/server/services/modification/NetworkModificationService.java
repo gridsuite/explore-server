@@ -86,7 +86,7 @@ public class NetworkModificationService extends AbstractElementService {
     }
 
     @Override
-    public List<ElementAttributes> overrideBasicDirectoryElements(List<ElementAttributes> elementsAttributes) {
+    public List<ElementAttributes> overrideElementsAttributes(List<ElementAttributes> elementsAttributes) {
         List<UUID> modificationUuids = elementsAttributes.stream().map(ElementAttributes::getElementUuid).toList();
         List<Map<String, Object>> specificServiceMetadataList = getMetadata(modificationUuids);
 

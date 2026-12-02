@@ -54,7 +54,7 @@ public abstract class AbstractElementService {
     }
 
     // by default there are no overriden elements : we just return the basic directory elements
-    public List<ElementAttributes> overrideBasicDirectoryElements(List<ElementAttributes> elementAttributes) {
+    public List<ElementAttributes> overrideElementsAttributes(List<ElementAttributes> elementAttributes) {
         return elementAttributes;
     }
 }

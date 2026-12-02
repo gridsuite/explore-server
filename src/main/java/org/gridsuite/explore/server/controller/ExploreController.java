@@ -234,10 +234,10 @@ public class ExploreController {
     @Operation(summary = "get element names from ids given as parameters")
     @ApiResponses(value = {@ApiResponse(responseCode = "200", description = "The elements names")})
     @PreAuthorize("true")
-    public ResponseEntity<Map<UUID, String>> getElementsName(
+    public ResponseEntity<Map<UUID, String>> getElementsNames(
             @RequestParam("ids") List<UUID> ids,
             @RequestParam(value = QUERY_PARAM_TYPE, required = false) String type) {
-        return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON).body(exploreService.getElementsName(ids, type));
+        return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON).body(exploreService.getElementsNames(ids, type));
     }
 
     @GetMapping(value = "/explore/composite-modification/{id}/network-modifications", produces = MediaType.APPLICATION_JSON_VALUE)
@@ -544,6 +544,7 @@ public class ExploreController {
             @PathVariable UUID id,
             @RequestParam(value = QUERY_PARAM_TYPE, required = false) String type,
             @RequestBody ElementAttributes elementAttributes) {
+        // TODO do type required
         exploreService.updateElement(id, elementAttributes, type);
         return ResponseEntity.ok().build();
     }
@@ -608,7 +609,7 @@ public class ExploreController {
     public ResponseEntity<List<ElementAttributes>> getDirectoryElements(@PathVariable("directoryUuid") UUID directoryUuid,
                                                        @RequestParam(value = "elementTypes", required = false, defaultValue = "") List<String> types,
                                                        @RequestParam(value = "recursive", required = false, defaultValue = "false") Boolean recursive) {
-        return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON).body(exploreService.getOverridableDirectoryElements(directoryUuid, types, recursive));
+        return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON).body(exploreService.getDirectoryElements(directoryUuid, types, recursive));
     }
 
     @PostMapping(value = "/explore/directories/{directoryUuid}/directories", consumes = MediaType.APPLICATION_JSON_VALUE)
