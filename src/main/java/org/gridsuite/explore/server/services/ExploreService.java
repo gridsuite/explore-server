@@ -438,6 +438,7 @@ public class ExploreService {
         UUID modificationsUuid = networkModificationService.createCompositeModification(modificationUuids, name, rootNetworkTags);
         ElementAttributes elementAttributes = new ElementAttributes(modificationsUuid, name, MODIFICATION, 0L, description);
         createDirectoryElementWithNewNameOrDeleteElement(elementAttributes, parentDirectoryUuid, networkModificationService::delete);
+        alignModificationNameWithDirectoryElement(modificationsUuid, name);
         return modificationsUuid;
     }
 
@@ -447,7 +448,19 @@ public class ExploreService {
         UUID newNetworkModification = newModificationsUuids.get(sourceId);
         // create corresponding directory element
         duplicateDirectoryElementOrDeleteElement(sourceId, newNetworkModification, parentDirectoryUuid, networkModificationService::delete);
+        alignModificationNameWithDirectoryElement(newNetworkModification, null);
         return newNetworkModification;
+    }
+
+    private void alignModificationNameWithDirectoryElement(UUID modificationUuid, String requestedName) {
+        // the directory server may have given a new name to the element ("name (1)"): it is the indexed one
+        ElementAttributes directoryElement = directoryService.getElementInfos(modificationUuid);
+        if (directoryElement == null || StringUtils.isBlank(directoryElement.getElementName())) {
+            return;
+        }
+        if (!directoryElement.getElementName().equals(requestedName)) {
+            networkModificationService.updateModificationNameAndDescription(modificationUuid, directoryElement.getElementName(), null);
+        }
     }
 
     public void assertCanCreateCase() {
@@ -490,6 +503,12 @@ public class ExploreService {
     private void updateNetworkModification(UUID modificationToNotifyId, ElementAttributes updatedModificationAttributes) {
         // modificationToNotifyId can be the id of the shared parent modification
         // updatedModificationAttributes.getElementUuid() is the real id of the network modification to update
+        String newName = updatedModificationAttributes.getElementName();
+        if (StringUtils.isNotBlank(newName) && modificationToNotifyId.equals(updatedModificationAttributes.getElementUuid())) {
+            ElementAttributes directoryElementAttributes = new ElementAttributes();
+            directoryElementAttributes.setElementName(newName);
+            directoryService.updateElement(modificationToNotifyId, directoryElementAttributes);
+        }
         networkModificationService.updateModificationNameAndDescription(
                 updatedModificationAttributes.getElementUuid(), updatedModificationAttributes.getElementName(), updatedModificationAttributes.getDescription());
         String userId = SecurityContextHolder.getContext().getAuthentication().getName();
