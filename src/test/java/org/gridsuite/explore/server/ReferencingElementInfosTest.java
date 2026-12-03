@@ -17,9 +17,9 @@ import org.gridsuite.explore.server.dto.NodeInfos;
 import org.gridsuite.explore.server.dto.ReferenceAttributes;
 import org.gridsuite.explore.server.dto.ReferenceContainer;
 import org.gridsuite.explore.server.dto.ReferencingElementInfos;
-import org.gridsuite.explore.server.services.DirectoryService;
-import org.gridsuite.explore.server.services.StudyService;
 import org.gridsuite.explore.server.services.UserIdentityService;
+import org.gridsuite.explore.server.services.directory.DirectoryRestService;
+import org.gridsuite.explore.server.services.study.StudyRestService;
 import org.gridsuite.explore.server.utils.wiremock.DirectoryServerStubs;
 import org.gridsuite.explore.server.utils.wiremock.StudyServerStubs;
 import org.junit.jupiter.api.AfterEach;
@@ -61,10 +61,10 @@ class ReferencingElementInfosTest {
     private ObjectMapper objectMapper;
 
     @Autowired
-    private DirectoryService directoryService;
+    private DirectoryRestService directoryRestService;
 
     @Autowired
-    private StudyService studyService;
+    private StudyRestService studyRestService;
 
     @Autowired
     private UserIdentityService userIdentityService;
@@ -92,8 +92,8 @@ class ReferencingElementInfosTest {
     void setUp() throws Exception {
         wireMockServer = new WireMockServer(wireMockConfig().dynamicPort());
         wireMockServer.start();
-        directoryService.setDirectoryServerBaseUri(wireMockServer.baseUrl());
-        studyService.setStudyServerBaseUri(wireMockServer.baseUrl());
+        directoryRestService.setDirectoryServerBaseUri(wireMockServer.baseUrl());
+        studyRestService.setStudyServerBaseUri(wireMockServer.baseUrl());
         userIdentityService.setUserIdentityServerBaseUri(wireMockServer.baseUrl());
         directoryServerStubs = new DirectoryServerStubs(wireMockServer, objectMapper);
         studyServerStubs = new StudyServerStubs(wireMockServer, objectMapper);
