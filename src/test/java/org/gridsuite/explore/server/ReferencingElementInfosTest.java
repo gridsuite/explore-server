@@ -20,6 +20,8 @@ import org.gridsuite.explore.server.dto.ReferencingElementInfos;
 import org.gridsuite.explore.server.services.DirectoryService;
 import org.gridsuite.explore.server.services.StudyService;
 import org.gridsuite.explore.server.services.UserIdentityService;
+import org.gridsuite.explore.server.utils.wiremock.DirectoryServerStubs;
+import org.gridsuite.explore.server.utils.wiremock.StudyServerStubs;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -68,6 +70,8 @@ class ReferencingElementInfosTest {
     private UserIdentityService userIdentityService;
 
     private WireMockServer wireMockServer;
+    private DirectoryServerStubs directoryServerStubs;
+    private StudyServerStubs studyServerStubs;
 
     private static final String OWNER_SUB = "owner01";
     private static final String MODIFIER_SUB = "modifier01";
@@ -79,20 +83,22 @@ class ReferencingElementInfosTest {
     private static final UUID STUDY_1_UUID = UUID.randomUUID();
     private static final UUID STUDY_2_UUID = UUID.randomUUID();
 
-    private static final String SHARED_ELEMENT_PATH = "/v1/elements/" + SHARED_ELEMENT_UUID;
     private static final String ELEMENTS_PATH = "/v1/elements";
     private static final String ELEMENTS_PATHS_PATH = "/v1/elements/paths";
     private static final String NODES_INFOS_PATH = "/v1/nodes/infos";
     private static final String USERS_IDENTITIES_PATH = "/v1/users/identities";
 
     @BeforeEach
-    void setUp() {
+    void setUp() throws Exception {
         wireMockServer = new WireMockServer(wireMockConfig().dynamicPort());
         wireMockServer.start();
         directoryService.setDirectoryServerBaseUri(wireMockServer.baseUrl());
         studyService.setStudyServerBaseUri(wireMockServer.baseUrl());
         userIdentityService.setUserIdentityServerBaseUri(wireMockServer.baseUrl());
+        directoryServerStubs = new DirectoryServerStubs(wireMockServer, objectMapper);
+        studyServerStubs = new StudyServerStubs(wireMockServer, objectMapper);
         stubUsersIdentities();
+        studyServerStubs.stubRootNetworkTags(Map.of());
     }
 
     @AfterEach
@@ -151,18 +157,6 @@ class ReferencingElementInfosTest {
                 .build();
     }
 
-    private void stubSharedElementReferences(ReferenceAttributes... references) throws Exception {
-        ElementAttributes sharedElement = new ElementAttributes(SHARED_ELEMENT_UUID, "sharedModification", "MODIFICATION", OWNER_SUB, 0L, null);
-        sharedElement.setReferences(List.of(references));
-        wireMockServer.stubFor(WireMock.get(WireMock.urlPathEqualTo(SHARED_ELEMENT_PATH))
-                .willReturn(jsonResponse(sharedElement)));
-    }
-
-    private void stubNodesInfos(NodeInfos... nodesInfos) throws Exception {
-        wireMockServer.stubFor(WireMock.get(WireMock.urlPathEqualTo(NODES_INFOS_PATH))
-                .willReturn(jsonResponse(List.of(nodesInfos))));
-    }
-
     private void stubStudies(ElementAttributes... studies) throws Exception {
         wireMockServer.stubFor(WireMock.get(WireMock.urlPathEqualTo(ELEMENTS_PATH))
                 .willReturn(jsonResponse(List.of(studies))));
@@ -202,8 +196,8 @@ class ReferencingElementInfosTest {
 
     @Test
     void testTwoNodesInDistinctStudies() throws Exception {
-        stubSharedElementReferences(studyNodeReference(NODE_1_UUID, STUDY_1_UUID), studyNodeReference(NODE_2_UUID, STUDY_2_UUID));
-        stubNodesInfos(
+        directoryServerStubs.stubElementReferences(SHARED_ELEMENT_UUID, studyNodeReference(NODE_1_UUID, STUDY_1_UUID), studyNodeReference(NODE_2_UUID, STUDY_2_UUID));
+        studyServerStubs.stubNodesInfos(
                 new NodeInfos(NODE_1_UUID, "node1", STUDY_1_UUID),
                 new NodeInfos(NODE_2_UUID, "node2", STUDY_2_UUID));
         stubStudies(studyStub(STUDY_1_UUID, "study1"), studyStub(STUDY_2_UUID, "study2"));
@@ -211,6 +205,7 @@ class ReferencingElementInfosTest {
         stubStudiesPaths(Map.of(
                 STUDY_1_UUID, study1Path,
                 STUDY_2_UUID, pathStub(STUDY_2_UUID, "study2", "root")));
+        studyServerStubs.stubRootNetworkTags(Map.of(STUDY_1_UUID, List.of("A", "B")));
 
         List<ReferencingElementInfos> infos = getReferencingElementInfos();
 
@@ -226,6 +221,7 @@ class ReferencingElementInfosTest {
                 new ReferencingElementInfos.PathElement(study1Path.get(0).getElementUuid(), "root"),
                 new ReferencingElementInfos.PathElement(study1Path.get(1).getElementUuid(), "folder")),
                 first.path());
+        assertEquals(List.of("A", "B"), first.rootNetworkTags());
         assertEquals("John Doe", first.ownerLabel());
         assertEquals(LAST_MODIFICATION_DATE, first.lastModificationDate());
         // unknown identities fall back to the sub itself
@@ -237,6 +233,8 @@ class ReferencingElementInfosTest {
         assertEquals("STUDY", second.type());
         // this study sits directly in the root directory
         assertEquals(List.of("root"), pathNames(second));
+        // a study without root network tags
+        assertEquals(List.of(), second.rootNetworkTags());
         assertEquals("John Doe", second.ownerLabel());
         assertEquals(LAST_MODIFICATION_DATE, second.lastModificationDate());
         assertEquals(MODIFIER_SUB, second.lastModifiedByLabel());
@@ -248,11 +246,11 @@ class ReferencingElementInfosTest {
 
     @Test
     void testGetAllReferencingElements() throws Exception {
-        stubSharedElementReferences(
+        directoryServerStubs.stubElementReferences(SHARED_ELEMENT_UUID,
                 studyNodeReference(NODE_1_UUID, STUDY_1_UUID),
                 studyNodeNetworkModificationReference(),
                 directoryNetworkModificationReference());
-        stubNodesInfos(
+        studyServerStubs.stubNodesInfos(
                 new NodeInfos(NODE_1_UUID, "node1", STUDY_1_UUID),
                 new NodeInfos(NODE_2_UUID, "node2", STUDY_2_UUID));
         stubStudies(studyStub(STUDY_1_UUID, "study1"), studyStub(STUDY_2_UUID, "study2"));
@@ -271,8 +269,8 @@ class ReferencingElementInfosTest {
 
     @Test
     void testTwoNodesInSameStudy() throws Exception {
-        stubSharedElementReferences(studyNodeReference(NODE_1_UUID, STUDY_1_UUID), studyNodeReference(NODE_2_UUID, STUDY_1_UUID));
-        stubNodesInfos(
+        directoryServerStubs.stubElementReferences(SHARED_ELEMENT_UUID, studyNodeReference(NODE_1_UUID, STUDY_1_UUID), studyNodeReference(NODE_2_UUID, STUDY_1_UUID));
+        studyServerStubs.stubNodesInfos(
                 new NodeInfos(NODE_1_UUID, "node1", STUDY_1_UUID),
                 new NodeInfos(NODE_2_UUID, "node2", STUDY_1_UUID));
         stubStudies(studyStub(STUDY_1_UUID, "study1"));
@@ -292,8 +290,8 @@ class ReferencingElementInfosTest {
 
     @Test
     void testSameNodeReferencedTwice() throws Exception {
-        stubSharedElementReferences(studyNodeReference(NODE_1_UUID, STUDY_1_UUID), studyNodeReference(NODE_1_UUID, STUDY_1_UUID));
-        stubNodesInfos(new NodeInfos(NODE_1_UUID, "node1", STUDY_1_UUID));
+        directoryServerStubs.stubElementReferences(SHARED_ELEMENT_UUID, studyNodeReference(NODE_1_UUID, STUDY_1_UUID), studyNodeReference(NODE_1_UUID, STUDY_1_UUID));
+        studyServerStubs.stubNodesInfos(new NodeInfos(NODE_1_UUID, "node1", STUDY_1_UUID));
         stubStudies(studyStub(STUDY_1_UUID, "study1"));
         stubStudiesPaths(Map.of(STUDY_1_UUID, pathStub(STUDY_1_UUID, "study1", "root")));
 
@@ -309,8 +307,8 @@ class ReferencingElementInfosTest {
 
     @Test
     void testStudyNotReadableIsOmitted() throws Exception {
-        stubSharedElementReferences(studyNodeReference(NODE_1_UUID, STUDY_1_UUID), studyNodeReference(NODE_2_UUID, STUDY_2_UUID));
-        stubNodesInfos(
+        directoryServerStubs.stubElementReferences(SHARED_ELEMENT_UUID, studyNodeReference(NODE_1_UUID, STUDY_1_UUID), studyNodeReference(NODE_2_UUID, STUDY_2_UUID));
+        studyServerStubs.stubNodesInfos(
                 new NodeInfos(NODE_1_UUID, "node1", STUDY_1_UUID),
                 new NodeInfos(NODE_2_UUID, "node2", STUDY_2_UUID));
         // the directory-server filters out the studies the user cannot read
@@ -336,9 +334,9 @@ class ReferencingElementInfosTest {
 
     @Test
     void testUnknownNodesLeaveNothingToDescribe() throws Exception {
-        stubSharedElementReferences(studyNodeReference(NODE_1_UUID, STUDY_1_UUID), studyNodeReference(NODE_2_UUID, STUDY_2_UUID));
+        directoryServerStubs.stubElementReferences(SHARED_ELEMENT_UUID, studyNodeReference(NODE_1_UUID, STUDY_1_UUID), studyNodeReference(NODE_2_UUID, STUDY_2_UUID));
         // the study-server knows none of the referenced nodes anymore
-        stubNodesInfos();
+        studyServerStubs.stubNodesInfos();
 
         assertTrue(getReferencingElementInfos().isEmpty());
 
@@ -350,7 +348,7 @@ class ReferencingElementInfosTest {
 
     @Test
     void testElementWithoutReferences() throws Exception {
-        stubSharedElementReferences();
+        directoryServerStubs.stubElementReferences(SHARED_ELEMENT_UUID);
 
         assertTrue(getReferencingElementInfos().isEmpty());
 
