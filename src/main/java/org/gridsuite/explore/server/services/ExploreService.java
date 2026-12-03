@@ -353,7 +353,7 @@ public class ExploreService {
             throw new ExploreException(ROOT_NETWORK_TAGS_IN_USE, "Root network tags still used by studies: " + tagsInUse,
                     Map.of("tags", String.join(", ", tagsInUse)));
         }
-        networkModificationService.deleteRootNetworkTags(List.of(compositeModificationId), rootNetworkTags);
+        networkModificationRestService.deleteRootNetworkTags(List.of(compositeModificationId), rootNetworkTags);
         notificationService.emitElementUpdated(compositeModificationId);
     }
 
@@ -593,7 +593,7 @@ public class ExploreService {
         Map<UUID, ElementAttributes> studyByUuid = directoryRestService.getElementsInfos(studyUuids, null, false)
                 .stream().collect(Collectors.toMap(ElementAttributes::getElementUuid, Function.identity()));
         Map<UUID, List<ReferencingElementInfos.PathElement>> parentDirectoriesByStudyUuid = getParentDirectories(studyByUuid.keySet());
-        Map<UUID, List<String>> rootNetworkTagsByStudyUuid = studyService.getRootNetworkTags(List.copyOf(studyByUuid.keySet()));
+        Map<UUID, List<String>> rootNetworkTagsByStudyUuid = studyRestService.getRootNetworkTags(List.copyOf(studyByUuid.keySet()));
         Map<String, UsersIdentities.UserIdentity> identityBySub = getIdentityBySub(studyByUuid.values());
 
         return referencedNodeUuids.stream()

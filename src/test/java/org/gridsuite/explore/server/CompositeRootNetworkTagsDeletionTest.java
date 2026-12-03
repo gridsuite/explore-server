@@ -12,9 +12,9 @@ import com.powsybl.ws.commons.security.AllowAllAuthTestConfiguration;
 import org.gridsuite.explore.server.dto.NodeInfos;
 import org.gridsuite.explore.server.dto.ReferenceAttributes;
 import org.gridsuite.explore.server.dto.ReferenceContainer;
-import org.gridsuite.explore.server.services.DirectoryService;
-import org.gridsuite.explore.server.services.NetworkModificationService;
-import org.gridsuite.explore.server.services.StudyService;
+import org.gridsuite.explore.server.services.directory.DirectoryRestService;
+import org.gridsuite.explore.server.services.modification.NetworkModificationRestService;
+import org.gridsuite.explore.server.services.study.StudyRestService;
 import org.gridsuite.explore.server.utils.TestUtils;
 import org.gridsuite.explore.server.utils.wiremock.DirectoryServerStubs;
 import org.gridsuite.explore.server.utils.wiremock.NetworkModificationServerStubs;
@@ -63,13 +63,13 @@ class CompositeRootNetworkTagsDeletionTest {
     private ObjectMapper objectMapper;
 
     @Autowired
-    private DirectoryService directoryService;
+    private DirectoryRestService directoryRestService;
 
     @Autowired
-    private StudyService studyService;
+    private StudyRestService studyRestService;
 
     @Autowired
-    private NetworkModificationService networkModificationService;
+    private NetworkModificationRestService networkModificationRestService;
 
     @Autowired
     private OutputDestination output;
@@ -83,9 +83,9 @@ class CompositeRootNetworkTagsDeletionTest {
     void setUp() {
         wireMockServer = new WireMockServer(wireMockConfig().dynamicPort());
         wireMockServer.start();
-        directoryService.setDirectoryServerBaseUri(wireMockServer.baseUrl());
-        studyService.setStudyServerBaseUri(wireMockServer.baseUrl());
-        networkModificationService.setNetworkModificationServerBaseUri(wireMockServer.baseUrl());
+        directoryRestService.setDirectoryServerBaseUri(wireMockServer.baseUrl());
+        studyRestService.setStudyServerBaseUri(wireMockServer.baseUrl());
+        networkModificationRestService.setNetworkModificationServerBaseUri(wireMockServer.baseUrl());
         directoryServerStubs = new DirectoryServerStubs(wireMockServer, objectMapper);
         studyServerStubs = new StudyServerStubs(wireMockServer, objectMapper);
         networkModificationServerStubs = new NetworkModificationServerStubs(wireMockServer);
