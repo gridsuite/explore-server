@@ -40,6 +40,7 @@ public class ParametersService extends AbstractElementService {
             SENSITIVITY_PARAMETERS,
             SHORT_CIRCUIT_PARAMETERS,
             PCC_MIN_PARAMETERS,
+            STATE_ESTIMATION_PARAMETERS,
             NETWORK_VISUALIZATIONS_PARAMETERS);
     }
 
