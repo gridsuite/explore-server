@@ -196,4 +196,15 @@ public class StudyRestService {
                 .retrieve()
                 .toBodilessEntity();
     }
+
+    public void unloadStudy(UUID studyUuid) {
+        String path = UriComponentsBuilder.fromPath(DELIMITER + STUDY_SERVER_API_VERSION + "/studies/{studyUuid}/unload")
+                .buildAndExpand(studyUuid)
+                .toUriString();
+
+        restClient.post()
+                .uri(studyServerBaseUri + path)
+                .retrieve()
+                .toBodilessEntity();
+    }
 }
