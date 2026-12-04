@@ -1650,6 +1650,18 @@ class ExploreTest {
 
     @Test
     @UsesWireMock
+    @WithMockUser(username = USER1)
+    void testUnloadStudy() throws Exception {
+        wireMockServer.stubFor(WireMock.post(WireMock.urlEqualTo("/v1/studies/" + PRIVATE_STUDY_UUID + "/unload"))
+                .willReturn(WireMock.ok()));
+        mockMvc.perform(post("/v1/explore/studies/{studyId}/unload", PRIVATE_STUDY_UUID))
+                .andExpect(status().isOk());
+
+        wireMockServer.verify(1, WireMock.postRequestedFor(WireMock.urlEqualTo("/v1/studies/" + PRIVATE_STUDY_UUID + "/unload")));
+    }
+
+    @Test
+    @UsesWireMock
     void testDeleteElementsFromDirectoryRevertsStatusWhenElementDeletionFails() throws Exception {
         wireMockServer.stubFor(WireMock.get(WireMock.urlEqualTo("/v1/elements/" + PRIVATE_STUDY_UUID))
                 .willReturn(WireMock.ok()
