@@ -11,9 +11,10 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.github.tomakehurst.wiremock.WireMockServer;
 import com.github.tomakehurst.wiremock.client.ResponseDefinitionBuilder;
 import com.github.tomakehurst.wiremock.client.WireMock;
+import com.powsybl.ws.commons.security.AllowAllAuthTestConfiguration;
 import org.gridsuite.explore.server.dto.ElementAttributes;
-import org.gridsuite.explore.server.services.DirectoryService;
-import org.gridsuite.explore.server.services.NetworkModificationService;
+import org.gridsuite.explore.server.services.directory.DirectoryRestService;
+import org.gridsuite.explore.server.services.modification.NetworkModificationRestService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -35,8 +36,9 @@ import java.util.Map;
 import java.util.UUID;
 
 import static com.github.tomakehurst.wiremock.core.WireMockConfiguration.wireMockConfig;
-import static org.gridsuite.explore.server.services.ExploreService.MODIFICATION;
+import static org.gridsuite.explore.server.dto.DirectoryElementType.MODIFICATION;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
@@ -50,7 +52,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest
 @AutoConfigureMockMvc
 @ContextConfiguration(classes = {ExploreApplication.class, TestChannelBinderConfiguration.class})
-@Import(AllowAllAuthorizationTestConfiguration.class)
+@Import(AllowAllAuthTestConfiguration.class)
 class CompositeModificationTest {
 
     private static final String BASE_URL = "/v1/explore/composite-modifications";
@@ -73,10 +75,10 @@ class CompositeModificationTest {
     private ObjectMapper objectMapper;
 
     @Autowired
-    private NetworkModificationService networkModificationService;
+    private NetworkModificationRestService networkModificationRestService;
 
     @MockitoBean
-    private DirectoryService directoryService;
+    private DirectoryRestService directoryRestService;
 
     @Captor
     private ArgumentCaptor<ElementAttributes> elementAttributesCaptor;
@@ -87,7 +89,7 @@ class CompositeModificationTest {
     void setUp() throws JsonProcessingException {
         wireMockServer = new WireMockServer(wireMockConfig().dynamicPort());
         wireMockServer.start();
-        networkModificationService.setNetworkModificationServerBaseUri(wireMockServer.baseUrl());
+        networkModificationRestService.setNetworkModificationServerBaseUri(wireMockServer.baseUrl());
 
         wireMockServer.stubFor(WireMock.post(WireMock.urlPathEqualTo(NMS_DUPLICATE_URL))
                 .willReturn(jsonResponse(Map.of(SOURCE_COMPOSITE_UUID, NEW_COMPOSITE_UUID))));
@@ -100,9 +102,9 @@ class CompositeModificationTest {
                 .withQueryParam("ids", WireMock.equalTo(SOURCE_COMPOSITE_UUID.toString()))
                 .willReturn(jsonResponse(List.of(Map.of("id", SOURCE_COMPOSITE_UUID, "name", REAL_NAME, "description", REAL_DESCRIPTION)))));
 
-        when(directoryService.getElementInfos(SOURCE_COMPOSITE_UUID))
-                .thenReturn(new ElementAttributes(SOURCE_COMPOSITE_UUID, OUTDATED_DIRECTORY_NAME, MODIFICATION, USER_ID, 0, "outdated description"));
-        when(directoryService.getParentDirectoryUuid(SOURCE_COMPOSITE_UUID)).thenReturn(SOURCE_DIRECTORY_UUID);
+        when(directoryRestService.getElementInfos(SOURCE_COMPOSITE_UUID))
+                .thenReturn(new ElementAttributes(SOURCE_COMPOSITE_UUID, OUTDATED_DIRECTORY_NAME, MODIFICATION.name(), USER_ID, 0, "outdated description"));
+        when(directoryRestService.getParentDirectoryUuid(SOURCE_COMPOSITE_UUID)).thenReturn(SOURCE_DIRECTORY_UUID);
     }
 
     @AfterEach
@@ -127,21 +129,21 @@ class CompositeModificationTest {
         wireMockServer.verify(0, WireMock.putRequestedFor(WireMock.urlPathMatching("/v1/network-modifications/.*/name-and-description")));
     }
 
-    private void verifyDirectoryElementCreated(UUID directoryUuid, String name, String description) {
+    private void verifyDirectoryElementCreated(UUID directoryUuid) {
         // the directory element must have exactly this name (no new name given by the directory server)
-        verify(directoryService).createElement(elementAttributesCaptor.capture(), eq(directoryUuid));
-        verify(directoryService, never()).createElementWithNewName(any(), any(), eq(true));
+        verify(directoryRestService).createElement(elementAttributesCaptor.capture(), eq(directoryUuid));
+        verify(directoryRestService, never()).createElementWithNewName(any(), any(), eq(true));
         ElementAttributes createdElement = elementAttributesCaptor.getValue();
         assertEquals(NEW_COMPOSITE_UUID, createdElement.getElementUuid());
-        assertEquals(name, createdElement.getElementName());
-        assertEquals(description, createdElement.getDescription());
-        assertEquals(MODIFICATION, createdElement.getType());
+        assertNull(createdElement.getElementName());
+        assertNull(createdElement.getDescription());
+        assertEquals(MODIFICATION.name(), createdElement.getType());
     }
 
     @Test
     void testDuplicateCompositeModificationInSameDirectory() throws Exception {
         // the name candidate is computed from the real name of the composite, in the source directory
-        when(directoryService.getNameCandidate(SOURCE_DIRECTORY_UUID, REAL_NAME, MODIFICATION)).thenReturn(NEW_NAME);
+        when(directoryRestService.getNameCandidate(SOURCE_DIRECTORY_UUID, REAL_NAME, MODIFICATION.name())).thenReturn(NEW_NAME);
 
         mockMvc.perform(post(BASE_URL + "/{id}/duplicate", SOURCE_COMPOSITE_UUID))
                 .andExpect(status().isOk());
@@ -149,31 +151,31 @@ class CompositeModificationTest {
         // the composite is duplicated directly with the name candidate
         wireMockServer.verify(1, WireMock.postRequestedFor(WireMock.urlPathEqualTo(NMS_DUPLICATE_URL))
                 .withRequestBody(WireMock.equalToJson(duplicationBody(NEW_NAME))));
-        verifyDirectoryElementCreated(SOURCE_DIRECTORY_UUID, NEW_NAME, REAL_DESCRIPTION);
-        verify(directoryService, never()).duplicateElement(any(), any(), any(), any());
+        verifyDirectoryElementCreated(SOURCE_DIRECTORY_UUID);
+        verify(directoryRestService, never()).duplicateElement(any(), any(), any(), any());
         verifyNeverRenamed();
     }
 
     @Test
     void testDuplicateCompositeModificationInOtherDirectoryWithoutConflict() throws Exception {
-        when(directoryService.getNameCandidate(TARGET_DIRECTORY_UUID, REAL_NAME, MODIFICATION)).thenReturn(REAL_NAME);
+        when(directoryRestService.getNameCandidate(TARGET_DIRECTORY_UUID, REAL_NAME, MODIFICATION.name())).thenReturn(REAL_NAME);
 
         mockMvc.perform(post(BASE_URL + "/{id}/duplicate", SOURCE_COMPOSITE_UUID)
                         .param("parentDirectoryUuid", TARGET_DIRECTORY_UUID.toString()))
                 .andExpect(status().isOk());
 
-        verify(directoryService, never()).getParentDirectoryUuid(any());
+        verify(directoryRestService, never()).getParentDirectoryUuid(any());
         wireMockServer.verify(1, WireMock.postRequestedFor(WireMock.urlPathEqualTo(NMS_DUPLICATE_URL))
                 .withRequestBody(WireMock.equalToJson(duplicationBody(REAL_NAME))));
-        verifyDirectoryElementCreated(TARGET_DIRECTORY_UUID, REAL_NAME, REAL_DESCRIPTION);
+        verifyDirectoryElementCreated(TARGET_DIRECTORY_UUID);
         verifyNeverRenamed();
     }
 
     @Test
     void testDuplicateCompositeModificationDeletedWhenDirectoryCreationFails() throws Exception {
-        when(directoryService.getNameCandidate(SOURCE_DIRECTORY_UUID, REAL_NAME, MODIFICATION)).thenReturn(NEW_NAME);
+        when(directoryRestService.getNameCandidate(SOURCE_DIRECTORY_UUID, REAL_NAME, MODIFICATION.name())).thenReturn(NEW_NAME);
         // ex: an element named NEW_NAME was created in the meantime
-        when(directoryService.createElement(any(), any())).thenThrow(new RuntimeException("directory error"));
+        when(directoryRestService.createElement(any(), any())).thenThrow(new RuntimeException("directory error"));
 
         mockMvc.perform(post(BASE_URL + "/{id}/duplicate", SOURCE_COMPOSITE_UUID));
 
@@ -185,7 +187,7 @@ class CompositeModificationTest {
 
     @Test
     void testCreateCompositeModificationWithExistingName() throws Exception {
-        when(directoryService.getNameCandidate(TARGET_DIRECTORY_UUID, REAL_NAME, MODIFICATION)).thenReturn(NEW_NAME);
+        when(directoryRestService.getNameCandidate(TARGET_DIRECTORY_UUID, REAL_NAME, MODIFICATION.name())).thenReturn(NEW_NAME);
 
         mockMvc.perform(post(BASE_URL)
                         .param("name", REAL_NAME)
@@ -199,7 +201,7 @@ class CompositeModificationTest {
         // the composite is created directly with the name candidate
         wireMockServer.verify(1, WireMock.postRequestedFor(WireMock.urlPathEqualTo(NMS_COMPOSITES_URL))
                 .withQueryParam("name", WireMock.equalTo(NEW_NAME)));
-        verifyDirectoryElementCreated(TARGET_DIRECTORY_UUID, NEW_NAME, REAL_DESCRIPTION);
+        verifyDirectoryElementCreated(TARGET_DIRECTORY_UUID);
         verifyNeverRenamed();
     }
 }

@@ -60,9 +60,16 @@ gridsuite:
       name: pcc-min-server
       base-uri: http://localhost:6042
     -
+      name: state-estimation-server
+      base-uri: http://localhost:6040
+    -
       name: monitor-server
       base-uri: http://localhost:5043
     -
       name: dynamic-mapping-server
       base-uri: http://localhost:5036
 
+powsybl-ws:
+  autoconfigure:
+    authorization-system:
+      directory-server-base-uri: http://localhost:5026
