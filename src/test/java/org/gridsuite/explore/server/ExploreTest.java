@@ -471,6 +471,8 @@ class ExploreTest {
                     } else if (path.matches("/v1/elements/" + PARENT_DIRECTORY_UUID2 + "/path")) {
                         return new MockResponse.Builder().code(200).headers(Headers.of(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE))
                                 .body(GENERIC_STRING).build();
+                    } else if (path.matches("/v1/directories/" + PARENT_DIRECTORY_UUID + "/nameModif/newNameCandidate[?]type=MODIFICATION")) {
+                        return new MockResponse(200, Headers.of(HttpHeaders.CONTENT_TYPE, MediaType.TEXT_PLAIN_VALUE), "nameModif");
                     } else if (path.matches("/v1/directories/" + PARENT_DIRECTORY_UUID2 + "/elementName/newNameCandidate[?]type=type")) {
                         return new MockResponse.Builder().code(200).headers(Headers.of(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE))
                                 .body(GENERIC_STRING).build();

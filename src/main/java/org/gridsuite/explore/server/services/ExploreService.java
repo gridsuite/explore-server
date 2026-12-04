@@ -491,20 +491,38 @@ public class ExploreService {
 
     public UUID createCompositeModification(List<UUID> modificationUuids, String name,
                                             String description, UUID parentDirectoryUuid, List<String> rootNetworkTags) {
-        UUID modificationsUuid = networkModificationRestService.createCompositeModification(modificationUuids, name, rootNetworkTags);
+        // the name is stored in the network modification server too : ask the directory server for the final name
+        // (ex: "name (1)" if "name" already exists) so that the composite is created directly with it
+        String finalName = getCompositeModificationNameCandidate(parentDirectoryUuid, name);
+        // TODO envoyer aussi la description via createCompositeModification
+        UUID modificationsUuid = networkModificationRestService.createCompositeModification(modificationUuids, finalName, rootNetworkTags);
         // element names should always be null for the modifications because their names are stored in network modification server
-        ElementAttributes elementAttributes = new ElementAttributes(modificationsUuid, null, MODIFICATION.name(), 0L, description);
-        createDirectoryElementWithNewNameOrDeleteElement(elementAttributes, parentDirectoryUuid, getElementService(MODIFICATION)::delete);
+        ElementAttributes elementAttributes = new ElementAttributes(modificationsUuid, null, MODIFICATION.name(), 0L, null);
+        // TODO : check if createDirectoryElementWithNewNameOrDeleteElement makes more sense
+        createDirectoryElementOrDeleteElement(elementAttributes, parentDirectoryUuid, getElementService(MODIFICATION)::delete);
         return modificationsUuid;
     }
 
-    public UUID duplicateCompositeModification(UUID sourceId, UUID parentDirectoryUuid) {
-        // create duplicated modification
-        Map<UUID, UUID> newModificationsUuids = networkModificationRestService.duplicateCompositeModifications(List.of(sourceId));
-        UUID newNetworkModification = newModificationsUuids.get(sourceId);
-        // create corresponding directory element
-        duplicateDirectoryElementOrDeleteElement(sourceId, newNetworkModification, parentDirectoryUuid, getElementService(MODIFICATION)::delete);
+    public UUID duplicateCompositeModification(UUID sourceId, UUID targetDirectoryId) {
+        // the real name and description of a composite modification are stored in the network modification server
+        // (the directory ones can be outdated after a rename) : the duplicated element is created like a new one from them
+        ElementAttributes sourceElement = directoryRestService.getElementInfos(sourceId);
+        ElementAttributes sourceWithRealMetadata = getElementService(MODIFICATION).completeElementsAttributes(List.of(sourceElement)).stream()
+                .findFirst()
+                .orElse(sourceElement);
+        UUID parentDirectoryUuid = targetDirectoryId != null ? targetDirectoryId : directoryRestService.getParentDirectoryUuid(sourceId);
+        // like for the creation, the duplicated composite is created directly with its final name (ex: "name (1)")
+        String finalName = getCompositeModificationNameCandidate(parentDirectoryUuid, sourceWithRealMetadata.getElementName());
+
+        UUID newNetworkModification = networkModificationRestService.duplicateCompositeModifications(Map.of(sourceId, finalName)).get(sourceId);
+        ElementAttributes elementAttributes = new ElementAttributes(newNetworkModification, null, MODIFICATION.name(), 0L, null);
+        createDirectoryElementOrDeleteElement(elementAttributes, parentDirectoryUuid, getElementService(MODIFICATION)::delete);
+        //duplicateDirectoryElementOrDeleteElement(sourceId, newNetworkModification, parentDirectoryUuid, getElementService(MODIFICATION)::delete);
         return newNetworkModification;
+    }
+
+    private String getCompositeModificationNameCandidate(UUID parentDirectoryUuid, String name) {
+        return Optional.ofNullable(directoryRestService.getNameCandidate(parentDirectoryUuid, name, MODIFICATION.name())).orElse(name);
     }
 
     public void assertCanCreateCase() {
