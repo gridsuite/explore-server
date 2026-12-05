@@ -609,12 +609,9 @@ public class ExploreService {
      * For each root network tag, counts the studies using a shared composite: the studies of the nodes referencing it
      */
     public Map<String, Long> countStudiesByTagFromSharedComposite(UUID compositeUuid) {
-        List<UUID> referencedNodeUuids = getReferencedNodeUuids(compositeUuid).stream().distinct().toList();
-        if (referencedNodeUuids.isEmpty()) {
-            return Map.of();
-        }
-        List<UUID> studyUuids = studyRestService.getNodesInfos(referencedNodeUuids).stream()
-                .map(NodeInfos::studyUuid)
+        // the study is carried by the STUDY_NODE reference itself: no need to resolve the nodes
+        List<UUID> studyUuids = getStudyNodeReferences(compositeUuid).stream()
+                .map(reference -> reference.getReferenceContainer().getRootContainerId())
                 .distinct()
                 .toList();
         if (studyUuids.isEmpty()) {
@@ -630,19 +627,19 @@ public class ExploreService {
      * @return the nodes referencing the shared element, once per reference
      */
     private List<UUID> getReferencedNodeUuids(UUID elementUuid) {
-        // for now only references resolving to a study node: STUDY_NODE and STUDY_NODE_NETWORK_MODIFICATION
-        return directoryRestService.getElementInfos(elementUuid).getReferences().stream()
-                .map(ExploreService::getReferencedNodeUuid)
-                .filter(Objects::nonNull)
+        // a STUDY_NODE reference, at the root of the node or nested in a composite of the node: containerId is the node
+        return getStudyNodeReferences(elementUuid).stream()
+                .map(reference -> reference.getReferenceContainer().getContainerId())
                 .toList();
     }
 
-    private static UUID getReferencedNodeUuid(ReferenceAttributes reference) {
-        return switch (reference.getReferenceType()) {
-            case STUDY_NODE -> reference.getReferenceContainer().getContainerId();
-            case STUDY_NODE_NETWORK_MODIFICATION -> reference.getReferenceContainer().getRootContainerId();
-            case DIRECTORY_NETWORK_MODIFICATION -> null;
-        };
+    /**
+     * @return the references of the shared element made in a study node, the ones made in a composite of a directory being ignored
+     */
+    private List<ReferenceAttributes> getStudyNodeReferences(UUID elementUuid) {
+        return directoryRestService.getElementInfos(elementUuid).getReferences().stream()
+                .filter(reference -> reference.getReferenceType() == ReferenceAttributes.ReferenceType.STUDY_NODE)
+                .toList();
     }
 
     private ReferencingElementInfos toReferencingElementInfos(NodeInfos nodeInfos, ElementAttributes study,
