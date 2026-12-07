@@ -501,16 +501,12 @@ public class ExploreService {
     }
 
     public UUID duplicateCompositeModification(UUID sourceId, UUID targetDirectoryId) {
-        // the real name and description of a composite modification are stored in the network modification server
-        // (the directory ones can be outdated after a rename) : the duplicated element is created like a new one from them
-        ElementAttributes sourceElement = directoryRestService.getElementInfos(sourceId);
-        ElementAttributes sourceWithRealMetadata = getElementService(MODIFICATION).completeElementsAttributes(List.of(sourceElement)).stream()
-                .findFirst()
-                .orElse(sourceElement);
         UUID parentDirectoryUuid = targetDirectoryId != null ? targetDirectoryId : directoryRestService.getParentDirectoryUuid(sourceId);
-        // the duplicated composite is created directly with its final name
-        String finalName = getNameCandidate(parentDirectoryUuid, sourceWithRealMetadata.getElementName(), MODIFICATION);
+        // the real name and description of a composite modification are stored in the network modification server
+        String sourceName = getElementService(MODIFICATION).getNames(List.of(sourceId)).values().stream().findFirst().orElse(null);
+        String finalName = getNameCandidate(parentDirectoryUuid, sourceName, MODIFICATION);
 
+        // the duplicated composite is created directly with its final name
         UUID newNetworkModification = networkModificationRestService.duplicateCompositeModifications(Map.of(sourceId, finalName)).get(sourceId);
         ElementAttributes elementAttributes = new ElementAttributes(newNetworkModification, null, MODIFICATION.name(), 0L, null);
         createDirectoryElementOrDeleteElement(elementAttributes, parentDirectoryUuid, getElementService(MODIFICATION)::delete);
