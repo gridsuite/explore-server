@@ -508,6 +508,7 @@ public class ExploreService {
         // the duplicated composite is created directly with its final name
         UUID newNetworkModification = networkModificationRestService.duplicateCompositeModifications(Map.of(sourceId, finalName)).get(sourceId);
         ElementAttributes elementAttributes = new ElementAttributes(newNetworkModification, null, MODIFICATION.name(), 0L, null);
+        // create corresponding directory element
         createDirectoryElementOrDeleteElement(elementAttributes, parentDirectoryUuid, getElementService(MODIFICATION)::delete);
         return newNetworkModification;
     }
