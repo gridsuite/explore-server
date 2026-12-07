@@ -15,7 +15,6 @@ import org.springframework.web.client.ResourceAccessException;
 
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -90,10 +89,5 @@ public abstract class AbstractElementService {
             id = metadataItem.getOrDefault("uuid", "");
         }
         return id.toString();
-    }
-
-    public String getNameCandidate(UUID parentDirectoryUuid, String name) {
-        // TODO : marche aps à cause de getFirst()
-        return Optional.ofNullable(directoryRestService.getNameCandidate(parentDirectoryUuid, name, getElementTypes().getFirst().name())).orElse(name);
     }
 }

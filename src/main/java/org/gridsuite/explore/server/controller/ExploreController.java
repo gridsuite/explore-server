@@ -13,10 +13,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.gridsuite.explore.server.ExploreApi;
-import org.gridsuite.explore.server.dto.CaseInfo;
-import org.gridsuite.explore.server.dto.ElementAttributes;
-import org.gridsuite.explore.server.dto.PermissionDTO;
-import org.gridsuite.explore.server.dto.ReferencingElementInfos;
+import org.gridsuite.explore.server.dto.*;
 import org.gridsuite.explore.server.services.ExploreService;
 import org.gridsuite.explore.server.services.StudyImportService;
 import org.gridsuite.explore.server.services.directory.DirectoryRestService;
@@ -677,8 +674,12 @@ public class ExploreController {
     public ResponseEntity<String> elementNameCandidate(@PathVariable("directoryUuid") UUID directoryUuid,
                                                        @PathVariable("elementName") String elementName,
                                                        @RequestParam("type") String type) {
-        // TODO : passer par explore service qui redirige vers le service spécifique ??
-        return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON).body(directoryRestService.getNameCandidate(directoryUuid, elementName, type));
+        return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON)
+                .body(exploreService.getNameCandidate(
+                        directoryUuid,
+                        elementName,
+                        DirectoryElementType.valueOf(type)
+                ));
     }
 
     @GetMapping(value = "/explore/directories/elements/indexation-infos", produces = MediaType.APPLICATION_JSON_VALUE)

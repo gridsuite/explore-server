@@ -491,9 +491,7 @@ public class ExploreService {
 
     public UUID createCompositeModification(List<UUID> modificationUuids, String name,
                                             String description, UUID parentDirectoryUuid, List<String> rootNetworkTags) {
-        // the name is stored in the network modification server too : ask the directory server for the final name
-        // (ex: "name (1)" if "name" already exists) so that the composite is created directly with it
-        String finalName = getElementService(MODIFICATION).getNameCandidate(parentDirectoryUuid, name);
+        String finalName = getNameCandidate(parentDirectoryUuid, name, MODIFICATION);
         // TODO envoyer aussi la description via createCompositeModification
         UUID modificationsUuid = networkModificationRestService.createCompositeModification(modificationUuids, finalName, rootNetworkTags);
         // element names should always be null for the modifications because their names are stored in network modification server
@@ -510,13 +508,30 @@ public class ExploreService {
                 .findFirst()
                 .orElse(sourceElement);
         UUID parentDirectoryUuid = targetDirectoryId != null ? targetDirectoryId : directoryRestService.getParentDirectoryUuid(sourceId);
-        // like for the creation, the duplicated composite is created directly with its final name (ex: "name (1)")
-        String finalName = getElementService(MODIFICATION).getNameCandidate(parentDirectoryUuid, sourceWithRealMetadata.getElementName());
+        // the duplicated composite is created directly with its final name
+        String finalName = getNameCandidate(parentDirectoryUuid, sourceWithRealMetadata.getElementName(), MODIFICATION);
 
         UUID newNetworkModification = networkModificationRestService.duplicateCompositeModifications(Map.of(sourceId, finalName)).get(sourceId);
         ElementAttributes elementAttributes = new ElementAttributes(newNetworkModification, null, MODIFICATION.name(), 0L, null);
         createDirectoryElementOrDeleteElement(elementAttributes, parentDirectoryUuid, getElementService(MODIFICATION)::delete);
         return newNetworkModification;
+    }
+
+    // checks if this is possible to name an element of this type in this folder
+    // if it is not, return a close candidate name that is acceptable
+    public String getNameCandidate(UUID parentDirectoryUuid, String name, DirectoryElementType type) {
+        String finalName = name;
+        List<String> usedNames = getDirectoryElements(parentDirectoryUuid, List.of(type.name()), false).stream()
+                .map(ElementAttributes::getElementName)
+                .toList();
+
+        int n = 1;
+        while (usedNames.contains(finalName)) {
+            finalName = name + '(' + n + ')';
+            n++;
+        }
+
+        return finalName;
     }
 
     public void assertCanCreateCase() {
