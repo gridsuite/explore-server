@@ -64,10 +64,11 @@ public class NetworkModificationRestService {
             .body(new ParameterizedTypeReference<>() { });
     }
 
-    public UUID createCompositeModification(List<UUID> modificationUuids, String compositeModificationName, List<String> rootNetworkTags) {
+    public UUID createCompositeModification(List<UUID> modificationUuids, String compositeModificationName, List<String> rootNetworkTags, String description) {
         String path = UriComponentsBuilder.fromPath(DELIMITER + NETWORK_MODIFICATION_API_VERSION + DELIMITER + NETWORK_COMPOSITE_MODIFICATIONS_PATH)
                 .queryParam(NAME, compositeModificationName)
                 .queryParam(ROOT_NETWORK_TAGS, rootNetworkTags)
+                .queryParam(DESCRIPTION, description)
                 .buildAndExpand()
                 .toUriString();
 

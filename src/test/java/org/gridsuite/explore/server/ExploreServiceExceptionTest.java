@@ -91,15 +91,14 @@ class ExploreServiceExceptionTest {
         String creatingErrorMessage = "error when creating element from directory server";
         when(directoryRestService.getNameCandidate(any(), any(), any())).thenReturn("name");
         when(directoryRestService.createElement(any(), any())).thenThrow(new RuntimeException(creatingErrorMessage));
-        // when(directoryRestService.createElementWithNewName(any(), any(), anyBoolean())).thenThrow(new RuntimeException(creatingErrorMessage));
         UUID createdCompositeModificationId = UUID.randomUUID();
-        when(networkModificationRestService.createCompositeModification(anyList(), any(), anyList())).thenReturn(createdCompositeModificationId);
+        when(networkModificationRestService.createCompositeModification(anyList(), any(), anyList(), any())).thenReturn(createdCompositeModificationId);
 
         List<UUID> modificationUuids = List.of(UUID.randomUUID());
         UUID parentDirectoryUuid = UUID.randomUUID();
         String message = assertThrows(RuntimeException.class, () -> exploreService.createCompositeModification(modificationUuids, "name", "description", parentDirectoryUuid, List.of()))
                 .getMessage();
-        verify(networkModificationRestService, times(1)).createCompositeModification(any(), any(), any());
+        verify(networkModificationRestService, times(1)).createCompositeModification(any(), any(), any(), any());
         verify(networkModificationService, times(1)).delete(createdCompositeModificationId);
         assertEquals(creatingErrorMessage, message);
     }
