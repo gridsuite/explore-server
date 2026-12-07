@@ -492,7 +492,6 @@ public class ExploreService {
     public UUID createCompositeModification(List<UUID> modificationUuids, String name,
                                             String description, UUID parentDirectoryUuid, List<String> rootNetworkTags) {
         String finalName = getNameCandidate(parentDirectoryUuid, name, MODIFICATION);
-        // TODO envoyer aussi la description via createCompositeModification
         UUID modificationsUuid = networkModificationRestService.createCompositeModification(modificationUuids, finalName, rootNetworkTags, description);
         // element names should always be null for the modifications because their names are stored in network modification server
         ElementAttributes elementAttributes = new ElementAttributes(modificationsUuid, null, MODIFICATION.name(), 0L, null);
