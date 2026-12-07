@@ -110,4 +110,16 @@ public class NetworkModificationService extends AbstractElementService {
 
         return elementsAttributes;
     }
+
+    @Override
+    public String getNameCandidate(UUID parentDirectoryUuid, String name) {
+        String finalName = name;
+        // TODO 1. get toutes les modifications du dossier
+
+        //2. get leur vrai nom
+
+        // 3. parcourir tout ça pour obtenir le nom final (pomper le code de directory server)
+
+        return finalName;
+    }
 }
