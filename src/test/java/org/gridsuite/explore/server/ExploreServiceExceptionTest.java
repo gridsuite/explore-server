@@ -89,7 +89,6 @@ class ExploreServiceExceptionTest {
     @Test
     void testDirectoryServerCrashesWithNetworkModification() {
         String creatingErrorMessage = "error when creating element from directory server";
-        when(directoryRestService.getNameCandidate(any(), any(), any())).thenReturn("name");
         when(directoryRestService.createElement(any(), any())).thenThrow(new RuntimeException(creatingErrorMessage));
         UUID createdCompositeModificationId = UUID.randomUUID();
         when(networkModificationRestService.createCompositeModification(anyList(), any(), anyList(), any())).thenReturn(createdCompositeModificationId);

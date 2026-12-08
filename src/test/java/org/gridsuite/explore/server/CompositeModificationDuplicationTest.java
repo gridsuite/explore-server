@@ -37,6 +37,7 @@ import java.util.stream.Stream;
 import static com.github.tomakehurst.wiremock.core.WireMockConfiguration.wireMockConfig;
 import static org.gridsuite.explore.server.ExploreConstants.HEADER_USER_ID;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -123,6 +124,39 @@ class CompositeModificationDuplicationTest {
         assertEquals(DUPLICATED_UUID, result);
         verifyDuplicationRequested(SOURCE_NAME);
         verifyDirectoryElementCreated(SOURCE_DIRECTORY_UUID);
+    }
+
+    @Test
+    void testDuplicateUnknownSourceReturnsNotFound() throws Exception {
+        // the network modification server knows no name for the source
+        wireMockServer.stubFor(WireMock.get(WireMock.urlPathEqualTo(METADATA_PATH))
+                .withQueryParam("ids", WireMock.equalTo(SOURCE_UUID.toString()))
+                .willReturn(WireMock.okJson("[]")));
+
+        mockMvc.perform(post("/v1/explore/composite-modifications/{id}/duplicate", SOURCE_UUID)
+                        .param("parentDirectoryUuid", TARGET_DIRECTORY_UUID.toString())
+                        .header(HEADER_USER_ID, USER_ID))
+                .andExpect(status().isNotFound());
+
+        // nothing is duplicated nor created in the directory
+        wireMockServer.verify(0, WireMock.postRequestedFor(WireMock.urlPathEqualTo(DUPLICATION_PATH)));
+        wireMockServer.verify(0, WireMock.postRequestedFor(WireMock.urlPathMatching("/v1/directories/.*/elements")));
+    }
+
+    @Test
+    void testModificationNameCandidateUsesRealNames() throws Exception {
+        // the real names of the modifications of the directory are stored in the network modification server
+        stubDirectoryModifications(TARGET_DIRECTORY_UUID, EXISTING_UUID_1, EXISTING_UUID_2);
+        stubMetadata(List.of(EXISTING_UUID_1, EXISTING_UUID_2), List.of(SOURCE_NAME, SOURCE_NAME + "(1)"));
+
+        MvcResult mvcResult = mockMvc.perform(get("/v1/explore/directories/{directoryUuid}/{elementName}/newNameCandidate", TARGET_DIRECTORY_UUID, SOURCE_NAME)
+                        .param("type", "MODIFICATION")
+                        .header(HEADER_USER_ID, USER_ID))
+                .andExpect(status().isOk())
+                .andReturn();
+
+        assertEquals(SOURCE_NAME + "(2)", mvcResult.getResponse().getContentAsString());
+        wireMockServer.verify(0, WireMock.getRequestedFor(WireMock.urlPathMatching("/v1/directories/.*/newNameCandidate")));
     }
 
     private UUID duplicate(UUID targetDirectoryUuid) throws Exception {

@@ -34,6 +34,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.util.CollectionUtils;
 import org.springframework.web.client.HttpStatusCodeException;
 import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
@@ -502,7 +503,10 @@ public class ExploreService {
     public UUID duplicateCompositeModification(UUID sourceId, UUID targetDirectoryId) {
         UUID parentDirectoryUuid = targetDirectoryId != null ? targetDirectoryId : directoryRestService.getParentDirectoryUuid(sourceId);
         // the real name and description of a composite modification are stored in the network modification server
-        String sourceName = getElementService(MODIFICATION).getNames(List.of(sourceId)).values().stream().findFirst().orElse(null);
+        String sourceName = getElementService(MODIFICATION).getNames(List.of(sourceId)).get(sourceId);
+        if (sourceName == null) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Composite modification " + sourceId + " not found");
+        }
         String finalName = getNameCandidate(parentDirectoryUuid, sourceName, MODIFICATION);
 
         // the duplicated composite is created directly with its final name
