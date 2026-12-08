@@ -45,9 +45,7 @@ import java.util.stream.Stream;
 
 import static org.gridsuite.explore.server.dto.DirectoryElementStatus.CREATING;
 import static org.gridsuite.explore.server.dto.DirectoryElementType.*;
-import static org.gridsuite.explore.server.error.ExploreBusinessErrorCode.ELEMENT_ALREADY_EXISTS;
-import static org.gridsuite.explore.server.error.ExploreBusinessErrorCode.EXPLORE_MAX_ELEMENTS_EXCEEDED;
-import static org.gridsuite.explore.server.error.ExploreBusinessErrorCode.ROOT_NETWORK_TAGS_IN_USE;
+import static org.gridsuite.explore.server.error.ExploreBusinessErrorCode.*;
 
 /**
  * @author Etienne Homer <etienne.homer at rte-france.com>
@@ -569,10 +567,27 @@ public class ExploreService {
     }
 
     public void moveElementsDirectory(List<UUID> elementsUuids, UUID targetDirectoryUuid) {
+        // checks name unicity before moving the elements
+        Map<String, List<ElementAttributes>> elementsByType = directoryRestService.getElementsInfos(elementsUuids, null)
+                .stream().collect(Collectors.groupingBy(ElementAttributes::getType));
+
+        elementsByType.forEach((type, elements) -> {
+            List<String> movedElementsNames = getElementsNames(elements.stream().map(ElementAttributes::getElementUuid).toList(), type).values().stream().toList();
+
+            List<String> usedNames = getDirectoryElements(targetDirectoryUuid, List.of(type), false).stream()
+                    .map(ElementAttributes::getElementName)
+                    .toList();
+
+            movedElementsNames.forEach(name -> {
+                if (usedNames.contains(name)) {
+                    throw new ExploreException(DIRECTORY_ELEMENT_NAME_CONFLICT, String.format("Element with the same name '%s' already exists in the directory !", name));
+                }
+            });
+        });
+
         directoryRestService.moveElementsDirectory(elementsUuids, targetDirectoryUuid);
         List<ElementAttributes> elementsAttributes = directoryRestService.getElementsInfos(elementsUuids, null);
         elementsAttributes.forEach(this::notifyElementMoved);
-
     }
 
     public Map<UUID, String> getElementsNames(List<UUID> ids, String type) {

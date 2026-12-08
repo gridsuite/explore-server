@@ -40,6 +40,7 @@ public class ExploreExceptionHandler
             case EXPLORE_MAX_ELEMENTS_EXCEEDED -> HttpStatus.FORBIDDEN;
             case IMPORT_STUDY_FAILED -> HttpStatus.INTERNAL_SERVER_ERROR;
             case ELEMENT_ALREADY_EXISTS, ROOT_NETWORK_TAGS_IN_USE -> HttpStatus.CONFLICT;
+            case DIRECTORY_ELEMENT_NAME_CONFLICT -> HttpStatus.CONFLICT;
         };
     }
 
