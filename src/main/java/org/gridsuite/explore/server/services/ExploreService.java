@@ -817,4 +817,8 @@ public class ExploreService {
                 .flatMap(entry -> getElementService(entry.getKey()).completeElementsAttributes(entry.getValue()).stream())
                 .collect(Collectors.toList());
     }
+
+    public void unloadStudy(UUID studyUuid) {
+        studyRestService.unloadStudy(studyUuid);
+    }
 }

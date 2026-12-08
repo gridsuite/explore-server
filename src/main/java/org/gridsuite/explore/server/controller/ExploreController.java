@@ -842,4 +842,13 @@ public class ExploreController {
         exploreService.assertCanCreateCase();
         return ResponseEntity.ok().body(studyImportService.importStudy(archiveFile, studyName, description, parentDirectoryUuid));
     }
+
+    @PostMapping(value = "/explore/studies/{studyId}/unload")
+    @Operation(summary = "Unload a study")
+    @ApiResponses(value = {@ApiResponse(responseCode = "200", description = "Study has been successfully unloaded")})
+    @PreAuthorize("@authorizationService.canWrite(#studyId)")
+    public ResponseEntity<Void> unloadStudy(@PathVariable("studyId") UUID studyId) {
+        exploreService.unloadStudy(studyId);
+        return ResponseEntity.ok().build();
+    }
 }
