@@ -44,9 +44,7 @@ import java.util.stream.Stream;
 
 import static org.gridsuite.explore.server.dto.DirectoryElementStatus.CREATING;
 import static org.gridsuite.explore.server.dto.DirectoryElementType.*;
-import static org.gridsuite.explore.server.error.ExploreBusinessErrorCode.ELEMENT_ALREADY_EXISTS;
-import static org.gridsuite.explore.server.error.ExploreBusinessErrorCode.EXPLORE_MAX_ELEMENTS_EXCEEDED;
-import static org.gridsuite.explore.server.error.ExploreBusinessErrorCode.ROOT_NETWORK_TAGS_IN_USE;
+import static org.gridsuite.explore.server.error.ExploreBusinessErrorCode.*;
 
 /**
  * @author Etienne Homer <etienne.homer at rte-france.com>
@@ -553,7 +551,7 @@ public class ExploreService {
             return getElementService(type).getNames(ids);
         } else {
             // if the user didn't specify a type, then the types of each elements have to be determined
-            Map<String, List<UUID>> idsByType = directoryRestService.getElementsInfos(ids, null).stream()
+            Map<String, List<UUID>> idsByType = directoryRestService.getElementsInfos(ids, null, false).stream()
                     .collect(Collectors.groupingBy(
                             ElementAttributes::getType,
                             Collectors.mapping(ElementAttributes::getElementUuid, Collectors.toList())));
