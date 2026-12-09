@@ -17,9 +17,9 @@ import org.gridsuite.explore.server.dto.CaseInfo;
 import org.gridsuite.explore.server.dto.ElementAttributes;
 import org.gridsuite.explore.server.dto.PermissionDTO;
 import org.gridsuite.explore.server.dto.ReferencingElementInfos;
-import org.gridsuite.explore.server.services.DirectoryService;
 import org.gridsuite.explore.server.services.ExploreService;
 import org.gridsuite.explore.server.services.StudyImportService;
+import org.gridsuite.explore.server.services.directory.DirectoryRestService;
 import org.gridsuite.explore.server.utils.ContingencyListType;
 import org.gridsuite.explore.server.utils.ParametersType;
 import org.springframework.http.HttpStatus;
@@ -52,12 +52,12 @@ public class ExploreController {
     private static final String QUERY_PARAM_ARCHIVE_FILE = "archiveFile";
 
     private final ExploreService exploreService;
-    private final DirectoryService directoryService;
+    private final DirectoryRestService directoryRestService;
     private final StudyImportService studyImportService;
 
-    public ExploreController(ExploreService exploreService, DirectoryService directoryService, StudyImportService studyImportService) {
+    public ExploreController(ExploreService exploreService, DirectoryRestService directoryRestService, StudyImportService studyImportService) {
         this.exploreService = exploreService;
-        this.directoryService = directoryService;
+        this.directoryRestService = directoryRestService;
         this.studyImportService = studyImportService;
     }
 
@@ -224,15 +224,20 @@ public class ExploreController {
     public ResponseEntity<List<ElementAttributes>> getElementsMetadata(@RequestParam("ids") List<UUID> ids,
                                                                        @RequestParam(value = "equipmentTypes", required = false) List<String> equipmentTypes,
                                                                        @RequestParam(value = "elementTypes", required = false) List<String> elementTypes) {
-        return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON).body(directoryService.getElementsMetadata(ids, elementTypes, equipmentTypes));
+        return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON).body(exploreService.getElementsMetadata(ids, elementTypes, equipmentTypes));
     }
 
+    /**
+     * @param type if this is precised, performances will be better because the type won't be fetched from the database
+     */
     @GetMapping(value = "/explore/elements/name", produces = MediaType.APPLICATION_JSON_VALUE)
     @Operation(summary = "get element names from ids given as parameters")
     @ApiResponses(value = {@ApiResponse(responseCode = "200", description = "The elements names")})
     @PreAuthorize("true")
-    public ResponseEntity<Map<UUID, String>> getElementsName(@RequestParam("ids") List<UUID> ids) {
-        return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON).body(directoryService.getElementsName(ids));
+    public ResponseEntity<Map<UUID, String>> getElementsNames(
+            @RequestParam("ids") List<UUID> ids,
+            @RequestParam(value = QUERY_PARAM_TYPE, required = false) String type) {
+        return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON).body(exploreService.getElementsNames(ids, type));
     }
 
     @GetMapping(value = "/explore/composite-modification/{id}/network-modifications", produces = MediaType.APPLICATION_JSON_VALUE)
@@ -474,34 +479,47 @@ public class ExploreController {
     @Operation(summary = "Modify a composite modification")
     @ApiResponses(value = {@ApiResponse(responseCode = "200", description = "The composite modification has been modified successfully")})
     @PreAuthorize("@authorizationService.canWrite(#id)")
-    public ResponseEntity<Void> updateCompositeNetworkModification(@PathVariable UUID id,
-                                                                   @RequestBody List<UUID> modificationUuids,
-                                                                   @RequestParam(QUERY_PARAM_NAME) String name,
-                                                                   @RequestParam(QUERY_PARAM_DESCRIPTION) String description) {
-        exploreService.updateCompositeModification(id, modificationUuids, name, description);
+    public ResponseEntity<Void> replaceCompositeNetworkModification(@PathVariable UUID id,
+                                                                    @RequestBody List<UUID> modificationUuids,
+                                                                    @RequestParam(QUERY_PARAM_NAME) String name,
+                                                                    @RequestParam(QUERY_PARAM_DESCRIPTION) String description) {
+        exploreService.replaceCompositeModification(id, modificationUuids, name, description);
         return ResponseEntity.ok().build();
     }
 
-    @PutMapping(value = "/explore/composite-modifications/{compositeId}/network-modifications/activation")
+    @PutMapping(value = "/explore/composite-modifications/{compositeId}/network-modifications/activation", consumes = MediaType.APPLICATION_JSON_VALUE)
     @Operation(summary = "Update the activation of a composite modification")
     @ApiResponses(value = {@ApiResponse(responseCode = "200", description = "The activation has been updated")})
     @PreAuthorize("@authorizationService.canWrite(#compositeId)")
     public ResponseEntity<Void> updateCompositeModificationActivation(@PathVariable UUID compositeId,
-                                                                      @RequestParam("uuids") List<UUID> childrenModificationUuids,
+                                                                      @RequestBody List<UUID> childrenModificationUuids,
                                                                       @RequestParam("active") boolean active) {
         exploreService.updateCompositeModificationActivation(compositeId, childrenModificationUuids, active);
         return ResponseEntity.ok().build();
     }
 
-    @PutMapping(value = "/explore/composite-modifications/{compositeId}/root-network-applicability")
+    @PutMapping(value = "/explore/composite-modifications/{compositeId}/network-modifications/root-network-applicability", consumes = MediaType.APPLICATION_JSON_VALUE)
     @Operation(summary = "Update the applicability on a root network of network modifications of a composite modification")
     @ApiResponses(value = {@ApiResponse(responseCode = "200", description = "The applicability has been updated")})
     @PreAuthorize("@authorizationService.canWrite(#compositeId)")
     public ResponseEntity<Void> updateCompositeModificationApplicability(@PathVariable UUID compositeId,
-                                                                         @RequestParam("uuids") List<UUID> childrenModificationUuids,
+                                                                         @RequestBody List<UUID> childrenModificationUuids,
                                                                          @RequestParam("rootNetworkTag") String rootNetworkTag,
                                                                          @RequestParam("applicable") boolean applicable) {
         exploreService.updateCompositeModificationApplicability(compositeId, childrenModificationUuids, rootNetworkTag, applicable);
+        return ResponseEntity.ok().build();
+    }
+
+    @DeleteMapping(value = "/explore/composite-modifications/{compositeId}/root-network-tags")
+    @Operation(summary = "Delete unused root network tags from a composite modification")
+    @ApiResponses(value = {
+        @ApiResponse(responseCode = "200", description = "The root network tags have been deleted"),
+        @ApiResponse(responseCode = "409", description = "A study still uses the composite modification with one of the root network tags"),
+    })
+    @PreAuthorize("@authorizationService.canWrite(#compositeId)")
+    public ResponseEntity<Void> deleteCompositeModificationRootNetworkTags(@PathVariable UUID compositeId,
+                                                                           @RequestParam("rootNetworkTags") List<String> rootNetworkTags) {
+        exploreService.deleteCompositeModificationRootNetworkTags(compositeId, rootNetworkTags);
         return ResponseEntity.ok().build();
     }
 
@@ -528,14 +546,19 @@ public class ExploreController {
         return ResponseEntity.ok().build();
     }
 
+    /**
+     * @param type if this is precised, performances will be better because the type won't be fetched from the database
+     */
     @PutMapping(value = "/explore/elements/{id}", consumes = MediaType.APPLICATION_JSON_VALUE)
     @Operation(summary = "Modify an element")
     @ApiResponses(value = {@ApiResponse(responseCode = "200", description = "The element has been modified successfully")})
     @PreAuthorize("@authorizationService.canWrite(#id)")
     public ResponseEntity<Void> updateElement(
             @PathVariable UUID id,
+            @RequestParam(value = QUERY_PARAM_TYPE, required = false) String type,
             @RequestBody ElementAttributes elementAttributes) {
-        exploreService.updateElement(id, elementAttributes);
+        // TODO do type required
+        exploreService.updateElement(id, elementAttributes, type);
         return ResponseEntity.ok().build();
     }
 
@@ -570,7 +593,7 @@ public class ExploreController {
     @ApiResponses(@ApiResponse(responseCode = "200", description = "The root directories"))
     @PreAuthorize("true")
     public ResponseEntity<String> getRootDirectories(@RequestParam(value = "elementTypes", required = false, defaultValue = "") List<String> types) {
-        return ResponseEntity.ok().body(directoryService.getRootDirectories(types));
+        return ResponseEntity.ok().body(directoryRestService.getRootDirectories(types));
     }
 
     @RequestMapping(value = "explore/directories/root-directories", method = RequestMethod.HEAD)
@@ -581,7 +604,7 @@ public class ExploreController {
     })
     @PreAuthorize("true")
     public ResponseEntity<Void> rootDirectoryExists(@RequestParam("directoryName") String directoryName) {
-        return ResponseEntity.status(directoryService.rootDirectoryExists(directoryName)).contentType(MediaType.APPLICATION_JSON).build();
+        return ResponseEntity.status(directoryRestService.rootDirectoryExists(directoryName)).contentType(MediaType.APPLICATION_JSON).build();
     }
 
     @PostMapping(value = "/explore/directories/root-directories", consumes = MediaType.APPLICATION_JSON_VALUE)
@@ -589,7 +612,7 @@ public class ExploreController {
     @ApiResponses(@ApiResponse(responseCode = "200", description = "The created root directory"))
     @PreAuthorize("true")
     public ResponseEntity<String> createRootDirectory(@RequestBody String rootDirectoryAttributes) {
-        return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON).body(directoryService.createRootDirectory(rootDirectoryAttributes));
+        return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON).body(directoryRestService.createRootDirectory(rootDirectoryAttributes));
     }
 
     @GetMapping(value = "/explore/directories/{directoryUuid}/elements", produces = MediaType.APPLICATION_JSON_VALUE)
@@ -609,7 +632,7 @@ public class ExploreController {
     @PreAuthorize("@authorizationService.canWrite(#directoryUuid)")
     public ResponseEntity<ElementAttributes> createDirectory(@PathVariable("directoryUuid") UUID directoryUuid,
                                                              @RequestBody ElementAttributes elementAttributes) {
-        return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON).body(directoryService.createElement(elementAttributes, directoryUuid));
+        return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON).body(directoryRestService.createElement(elementAttributes, directoryUuid));
     }
 
     @GetMapping(value = "/explore/directories/elements/{elementUuid}/path", produces = MediaType.APPLICATION_JSON_VALUE)
@@ -619,7 +642,7 @@ public class ExploreController {
         @ApiResponse(responseCode = "404", description = "The searched element was not found")})
     @PreAuthorize("@authorizationService.canRead(#elementUuid)")
     public ResponseEntity<String> getPath(@PathVariable("elementUuid") UUID elementUuid) {
-        return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON).body(directoryService.getPath(elementUuid));
+        return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON).body(directoryRestService.getPath(elementUuid));
     }
 
     @RequestMapping(method = RequestMethod.HEAD, value = "/explore/elements/checkName")
@@ -638,11 +661,11 @@ public class ExploreController {
         if (elementUuid == null && directoryUuid == null) {
             return ResponseEntity.badRequest().build();
         }
-        UUID parentDirectoryUuid = directoryUuid != null ? directoryUuid : directoryService.getParentDirectoryUuid(elementUuid);
+        UUID parentDirectoryUuid = directoryUuid != null ? directoryUuid : directoryRestService.getParentDirectoryUuid(elementUuid);
         if (parentDirectoryUuid == null) {
             return ResponseEntity.notFound().build();
         }
-        return directoryService.isElementNameAlreadyExists(elementName, parentDirectoryUuid, elementType, elementUuid)
+        return exploreService.doesElementNameAlreadyExists(elementName, parentDirectoryUuid, elementType, elementUuid)
             ? ResponseEntity.ok().build()
             : ResponseEntity.noContent().build();
     }
@@ -654,7 +677,7 @@ public class ExploreController {
     public ResponseEntity<String> elementNameCandidate(@PathVariable("directoryUuid") UUID directoryUuid,
                                                        @PathVariable("elementName") String elementName,
                                                        @RequestParam("type") String type) {
-        return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON).body(directoryService.getNameCandidate(directoryUuid, elementName, type));
+        return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON).body(directoryRestService.getNameCandidate(directoryUuid, elementName, type));
     }
 
     @GetMapping(value = "/explore/directories/elements/indexation-infos", produces = MediaType.APPLICATION_JSON_VALUE)
@@ -665,7 +688,7 @@ public class ExploreController {
             @Parameter(description = "User input") @RequestParam(value = "userInput") String userInput,
             @Parameter(description = "Current directory UUID") @RequestParam(value = "directoryUuid", required = false, defaultValue = "") String directoryUuid) {
         return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON)
-                .body(directoryService.searchElements(userInput, directoryUuid));
+                .body(directoryRestService.searchElements(userInput, directoryUuid));
     }
 
     @GetMapping(value = "/explore/elements/{elementUuid}")
@@ -677,7 +700,7 @@ public class ExploreController {
     @PreAuthorize("true")
     public ResponseEntity<Void> hasRight(@PathVariable("elementUuid") UUID elementUuid,
                                          @RequestParam(name = "permission") PermissionType permission) {
-        directoryService.checkPermission(List.of(elementUuid), null, permission);
+        directoryRestService.checkPermission(List.of(elementUuid), null, permission);
         return ResponseEntity.ok().build();
     }
 
@@ -690,7 +713,7 @@ public class ExploreController {
                                                              + "the ones held no permission at all on and the unknown ones being left out"),
     })
     public ResponseEntity<Map<UUID, PermissionType>> getElementsPermissions(@RequestParam("ids") List<UUID> elementUuids) {
-        return ResponseEntity.ok().body(directoryService.getElementsPermissions(elementUuids));
+        return ResponseEntity.ok().body(directoryRestService.getElementsPermissions(elementUuids));
     }
 
     @GetMapping(value = "/explore/elements/{elementUuid}/referencing-element-infos", produces = MediaType.APPLICATION_JSON_VALUE)
@@ -727,7 +750,7 @@ public class ExploreController {
     @PreAuthorize("@authorizationService.canRead(#directoryUuid)")
     public ResponseEntity<List<PermissionDTO>> getDirectoryPermissions(@PathVariable("directoryUuid") UUID directoryUuid) {
         return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON)
-                .body(directoryService.getDirectoryPermissions(directoryUuid));
+                .body(directoryRestService.getDirectoryPermissions(directoryUuid));
     }
 
     @PutMapping(value = "/explore/directories/{directoryUuid}/permissions", consumes = MediaType.APPLICATION_JSON_VALUE)
@@ -740,7 +763,7 @@ public class ExploreController {
     @PreAuthorize("@authorizationService.canManage(#directoryUuid)")
     public ResponseEntity<Void> setDirectoryPermissions(@PathVariable("directoryUuid") UUID directoryUuid,
                                                         @RequestBody List<PermissionDTO> permissions) {
-        directoryService.setDirectoryPermissions(directoryUuid, permissions);
+        directoryRestService.setDirectoryPermissions(directoryUuid, permissions);
         return ResponseEntity.ok().build();
     }
 
@@ -828,5 +851,14 @@ public class ExploreController {
                                             @RequestParam(QUERY_PARAM_PARENT_DIRECTORY_ID) UUID parentDirectoryUuid) {
         exploreService.assertCanCreateCase();
         return ResponseEntity.ok().body(studyImportService.importStudy(archiveFile, studyName, description, parentDirectoryUuid));
+    }
+
+    @PostMapping(value = "/explore/studies/{studyId}/unload")
+    @Operation(summary = "Unload a study")
+    @ApiResponses(value = {@ApiResponse(responseCode = "200", description = "Study has been successfully unloaded")})
+    @PreAuthorize("@authorizationService.canWrite(#studyId)")
+    public ResponseEntity<Void> unloadStudy(@PathVariable("studyId") UUID studyId) {
+        exploreService.unloadStudy(studyId);
+        return ResponseEntity.ok().build();
     }
 }
