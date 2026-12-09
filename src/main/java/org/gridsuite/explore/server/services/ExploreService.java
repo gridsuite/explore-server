@@ -580,7 +580,7 @@ public class ExploreService {
             return getElementService(type).getNames(ids);
         } else {
             // if the user didn't specify a type, then the types of each elements have to be determined
-            Map<String, List<UUID>> idsByType = directoryRestService.getElementsInfos(ids, null).stream()
+            Map<String, List<UUID>> idsByType = directoryRestService.getElementsInfos(ids, null, false).stream()
                     .collect(Collectors.groupingBy(
                             ElementAttributes::getType,
                             Collectors.mapping(ElementAttributes::getElementUuid, Collectors.toList())));
