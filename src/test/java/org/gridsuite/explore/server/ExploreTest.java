@@ -20,7 +20,9 @@ import okhttp3.Headers;
 import okhttp3.HttpUrl;
 import okio.ByteString;
 import org.gridsuite.explore.server.dto.*;
-import org.gridsuite.explore.server.services.*;
+import org.gridsuite.explore.server.services.ExploreService;
+import org.gridsuite.explore.server.services.RemoteServicesProperties;
+import org.gridsuite.explore.server.services.UserAdminService;
 import org.gridsuite.explore.server.services.cases.CaseRestService;
 import org.gridsuite.explore.server.services.contingency.ContingencyListRestService;
 import org.gridsuite.explore.server.services.directory.DirectoryRestService;
@@ -1739,7 +1741,8 @@ class ExploreTest {
         Map<UUID, PermissionType> permissions = Map.of(
                 elementUuids.get(0), PermissionType.READ,
                 elementUuids.get(1), PermissionType.WRITE);
-        wireMockServer.stubFor(WireMock.get(WireMock.urlMatching("/v1/elements/permissions\\?ids=.*"))
+        wireMockServer.stubFor(WireMock.get(WireMock.urlPathEqualTo("/v1/elements/permissions"))
+                .withQueryParam("ids", WireMock.havingExactly(elementUuids.stream().map(UUID::toString).toArray(String[]::new)))
                 .willReturn(WireMock.okJson(mapper.writeValueAsString(permissions))));
 
         mockMvc.perform(get("/v1/explore/elements/permissions")
