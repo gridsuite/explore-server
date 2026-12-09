@@ -14,11 +14,13 @@ import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.gridsuite.explore.server.ExploreApi;
 import org.gridsuite.explore.server.dto.*;
+import org.gridsuite.explore.server.dto.elasticsearch.DirectoryElementInfos;
 import org.gridsuite.explore.server.services.ExploreService;
 import org.gridsuite.explore.server.services.StudyImportService;
 import org.gridsuite.explore.server.services.directory.DirectoryRestService;
 import org.gridsuite.explore.server.utils.ContingencyListType;
 import org.gridsuite.explore.server.utils.ParametersType;
+import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -686,11 +688,11 @@ public class ExploreController {
     @Operation(summary = "Search elements in elasticsearch")
     @ApiResponses(value = {@ApiResponse(responseCode = "200", description = "List of elements found")})
     @PreAuthorize("true")
-    public ResponseEntity<String> searchElements(
+    public ResponseEntity<Page<DirectoryElementInfos>> searchElements(
             @Parameter(description = "User input") @RequestParam(value = "userInput") String userInput,
             @Parameter(description = "Current directory UUID") @RequestParam(value = "directoryUuid", required = false, defaultValue = "") String directoryUuid) {
         return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON)
-                .body(directoryRestService.searchElements(userInput, directoryUuid));
+                .body(exploreService.searchElements(userInput, directoryUuid));
     }
 
     @GetMapping(value = "/explore/elements/{elementUuid}")

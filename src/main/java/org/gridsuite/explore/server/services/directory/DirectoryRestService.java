@@ -21,7 +21,6 @@ import org.springframework.util.CollectionUtils;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.util.UriComponentsBuilder;
 
-import java.net.URI;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -144,19 +143,6 @@ public class DirectoryRestService {
 
         return restClient.get()
                 .uri(directoryServerBaseUri + path)
-                .retrieve()
-                .body(String.class);
-    }
-
-    public String searchElements(String userInput, String directoryUuid) {
-        URI uri = UriComponentsBuilder
-                .fromUriString(directoryServerBaseUri + DIRECTORIES_SERVER_ROOT_PATH + "/elements/indexation-infos")
-                .queryParam(PARAM_DIRECTORY_UUID, "{directoryUuid}")
-                .queryParam(PARAM_USER_INPUT, "{userInput}")
-                .build(directoryUuid, userInput);
-
-        return restClient.get()
-                .uri(uri)
                 .retrieve()
                 .body(String.class);
     }
