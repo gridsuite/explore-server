@@ -567,26 +567,29 @@ public class ExploreService {
     }
 
     public void moveElementsDirectory(List<UUID> elementsUuids, UUID targetDirectoryUuid) {
-        // checks name unicity before moving the elements
-        Map<String, List<ElementAttributes>> elementsByType = directoryRestService.getElementsInfos(elementsUuids, null)
-                .stream().collect(Collectors.groupingBy(ElementAttributes::getType));
+        // checks name unicity by element type before moving the elements
+        List<ElementAttributes> elementsAttributes = directoryRestService.getElementsInfos(elementsUuids, null);
+        Set<UUID> movedUuids = new HashSet<>(elementsUuids);
 
-        elementsByType.forEach((type, elements) -> {
-            List<String> movedElementsNames = getElementsNames(elements.stream().map(ElementAttributes::getElementUuid).toList(), type).values().stream().toList();
+        elementsAttributes.stream()
+                .collect(Collectors.groupingBy(ElementAttributes::getType,
+                        Collectors.mapping(ElementAttributes::getElementUuid, Collectors.toList())))
+                .forEach((type, ids) -> {
+                    Set<String> usedNames = getDirectoryElements(targetDirectoryUuid, List.of(type), false).stream()
+                            // the moved elements may already be in the target directory
+                            .filter(element -> !movedUuids.contains(element.getElementUuid()))
+                            .map(ElementAttributes::getElementName)
+                            .collect(Collectors.toCollection(HashSet::new));
 
-            List<String> usedNames = getDirectoryElements(targetDirectoryUuid, List.of(type), false).stream()
-                    .map(ElementAttributes::getElementName)
-                    .toList();
-
-            movedElementsNames.forEach(name -> {
-                if (usedNames.contains(name)) {
-                    throw new ExploreException(DIRECTORY_ELEMENT_NAME_CONFLICT, String.format("Element with the same name '%s' already exists in the directory !", name));
-                }
-            });
-        });
+                    getElementService(type).getNames(ids).values().forEach(name -> {
+                        if (!usedNames.add(name)) {
+                            throw new ExploreException(DIRECTORY_ELEMENT_NAME_CONFLICT,
+                                    String.format("Element with the same type and name '%s' already exists in the directory !", name));
+                        }
+                    });
+                });
 
         directoryRestService.moveElementsDirectory(elementsUuids, targetDirectoryUuid);
-        List<ElementAttributes> elementsAttributes = directoryRestService.getElementsInfos(elementsUuids, null);
         elementsAttributes.forEach(this::notifyElementMoved);
     }
 
