@@ -287,6 +287,9 @@ class ExploreTest {
         String modificationAttributeList = mapper.writeValueAsString(List.of(new ElementAttributes(COMPOSITE_MODIFICATION_UUID, "directoryName", MODIFICATION.name(), USER1, 0, null)));
         String elementAttributeWithModificationList = mapper.writeValueAsString(
                 List.of(new ElementAttributes(MODIFICATION_UUID, "initial modification name", "MODIFICATION", USER1, 0, null)));
+        String filterAttributeList = mapper.writeValueAsString(List.of(
+                new ElementAttributes(FILTER_UUID, "elementName", "FILTER", USER1, 0, null),
+                new ElementAttributes(FILTER_UUID_2, "elementName(1)", "FILTER", USER1, 0, null)));
 
         final Dispatcher dispatcher = new Dispatcher() {
             @SneakyThrows(JsonProcessingException.class)
@@ -473,9 +476,11 @@ class ExploreTest {
                     } else if (path.matches("/v1/elements/" + PARENT_DIRECTORY_UUID2 + "/path")) {
                         return new MockResponse.Builder().code(200).headers(Headers.of(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE))
                                 .body(GENERIC_STRING).build();
-                    } else if (path.matches("/v1/directories/" + PARENT_DIRECTORY_UUID2 + "/elementName/newNameCandidate[?]type=type")) {
+                    } else if (path.matches("/v1/directories/" + PARENT_DIRECTORY_UUID + "/nameModif/newNameCandidate[?]type=MODIFICATION")) {
+                        return new MockResponse(200, Headers.of(HttpHeaders.CONTENT_TYPE, MediaType.TEXT_PLAIN_VALUE), "nameModif");
+                    } else if (path.matches("/v1/directories/" + PARENT_DIRECTORY_UUID2 + "/elements[?]elementTypes=FILTER&recursive=false")) {
                         return new MockResponse.Builder().code(200).headers(Headers.of(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE))
-                                .body(GENERIC_STRING).build();
+                                .body(filterAttributeList).build();
                     } else if (path.matches("/v1/elements/indexation-infos[?]directoryUuid=directoryUuid&userInput=userInput")) {
                         return new MockResponse.Builder().code(200).headers(Headers.of(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE))
                                 .body(GENERIC_STRING).build();
@@ -1099,7 +1104,7 @@ class ExploreTest {
         List<ElementAttributes> elementsMetadata = mapper.readValue(res, new TypeReference<>() { });
         String caseAttributesAsString = mapper.writeValueAsString(new ElementAttributes(CASE_UUID, "case", "CASE", USER1, 0L, null, caseSpecificMetadata));
         assertEquals(1, elementsMetadata.size());
-        assertEquals(mapper.writeValueAsString(elementsMetadata.get(0)), caseAttributesAsString);
+        assertEquals(mapper.writeValueAsString(elementsMetadata.getFirst()), caseAttributesAsString);
     }
 
     @Test
@@ -1203,7 +1208,7 @@ class ExploreTest {
         String response = result.getResponse().getContentAsString();
         List<ElementAttributes> elementsMetadata = mapper.readValue(response, new TypeReference<>() { });
         assertEquals(1, elementsMetadata.size());
-        assertEquals(mapper.writeValueAsString(elementsMetadata.get(0)), expectedResult);
+        assertEquals(mapper.writeValueAsString(elementsMetadata.getFirst()), expectedResult);
     }
 
     @Test
@@ -1617,13 +1622,14 @@ class ExploreTest {
 
     @Test
     void testGetElementNameCandidate() throws Exception {
-        MvcResult result = mockMvc.perform(get("/v1/explore/directories/{directoryUuid}/elementName/newNameCandidate?type=type", PARENT_DIRECTORY_UUID2))
+        MvcResult result = mockMvc.perform(get("/v1/explore/directories/{directoryUuid}/elementName/newNameCandidate?type=FILTER", PARENT_DIRECTORY_UUID2))
                 .andExpect(status().isOk())
                 .andReturn();
-        assertEquals(GENERIC_STRING, result.getResponse().getContentAsString());
+        // "elementName" and "elementName(1)" are already used by filters in this directory
+        assertEquals("elementName(2)", result.getResponse().getContentAsString());
 
         var requests = TestUtils.getRequestsWithBodyDone(1, server);
-        assertTrue(requests.stream().anyMatch(r -> r.getPath().contains("/v1/directories/" + PARENT_DIRECTORY_UUID2 + "/elementName/newNameCandidate")));
+        assertTrue(requests.stream().anyMatch(r -> r.getPath().equals("/v1/directories/" + PARENT_DIRECTORY_UUID2 + "/elements?elementTypes=FILTER&recursive=false")));
     }
 
     @Test
