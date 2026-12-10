@@ -9,10 +9,11 @@ package org.gridsuite.explore.server;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.github.tomakehurst.wiremock.WireMockServer;
 import com.github.tomakehurst.wiremock.client.WireMock;
+import com.powsybl.ws.commons.security.AllowAllAuthTestConfiguration;
 import org.gridsuite.explore.server.dto.DirectoryElementStatus;
 import org.gridsuite.explore.server.dto.ElementAttributes;
-import org.gridsuite.explore.server.services.DirectoryService;
-import org.gridsuite.explore.server.services.DynamicMappingService;
+import org.gridsuite.explore.server.services.directory.DirectoryRestService;
+import org.gridsuite.explore.server.services.dynamic.DynamicMappingRestService;
 import org.gridsuite.explore.server.utils.TestUtils;
 import org.gridsuite.explore.server.utils.WireMockUtils;
 import org.junit.jupiter.api.AfterEach;
@@ -51,7 +52,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest
 @AutoConfigureMockMvc
 @ContextConfiguration(classes = {ExploreApplication.class, TestChannelBinderConfiguration.class})
-@Import(AllowAllAuthorizationTestConfiguration.class)
+@Import(AllowAllAuthTestConfiguration.class)
 class DynamicMappingTest {
 
     @Autowired
@@ -68,10 +69,10 @@ class DynamicMappingTest {
     private ArgumentCaptor<ElementAttributes> elementAttributesCaptor;
 
     @Autowired
-    private DynamicMappingService dynamicMappingService;
+    private DynamicMappingRestService dynamicMappingRestService;
 
     @MockitoBean
-    private DirectoryService directoryService;
+    private DirectoryRestService directoryRestService;
 
     @Autowired
     private OutputDestination output;
@@ -96,7 +97,7 @@ class DynamicMappingTest {
         wireMockServer = new WireMockServer(wireMockConfig().dynamicPort());
         wireMockUtils = new WireMockUtils(wireMockServer);
         wireMockServer.start();
-        dynamicMappingService.setDynamicMappingServerBaseUri(wireMockServer.baseUrl());
+        dynamicMappingRestService.setDynamicMappingServerBaseUri(wireMockServer.baseUrl());
     }
 
     @AfterEach
@@ -122,7 +123,7 @@ class DynamicMappingTest {
                 .content(DYNAMIC_MAPPING))
             .andExpect(status().isOk());
 
-        verify(directoryService, times(1)).createElementWithNewName(elementAttributesCaptor.capture(), eq(DIRECTORY_ID), eq(true));
+        verify(directoryRestService, times(1)).createElementWithNewName(elementAttributesCaptor.capture(), eq(DIRECTORY_ID), eq(true));
         assertEquals(ID, elementAttributesCaptor.getValue().getElementUuid());
         wireMockUtils.verifyPostRequest(stubId, URL_MAPPINGS, Map.of(), false);
     }
@@ -141,7 +142,7 @@ class DynamicMappingTest {
                 .content(DYNAMIC_MAPPING))
             .andExpect(status().isInternalServerError());
 
-        verify(directoryService, times(0)).createElementWithNewName(any(ElementAttributes.class), any(UUID.class), any(boolean.class));
+        verify(directoryRestService, times(0)).createElementWithNewName(any(ElementAttributes.class), any(UUID.class), any(boolean.class));
         wireMockUtils.verifyPostRequest(stubId, URL_MAPPINGS, Map.of(), false);
     }
 
@@ -160,7 +161,7 @@ class DynamicMappingTest {
                 .content(DYNAMIC_MAPPING))
             .andExpect(status().isOk());
 
-        verify(directoryService, times(1)).updateElement(eq(ID), elementAttributesCaptor.capture());
+        verify(directoryRestService, times(1)).updateElement(eq(ID), elementAttributesCaptor.capture());
         wireMockUtils.verifyPutRequest(stubId, URL_MAPPINGS + "/" + ID, Map.of(), false);
         TestUtils.assertElementUpdatedSent(output, ID, USER_ID);
     }
@@ -178,7 +179,7 @@ class DynamicMappingTest {
                 .content(DYNAMIC_MAPPING))
             .andExpect(status().isInternalServerError());
 
-        verify(directoryService, times(0)).updateElement(any(UUID.class), any(ElementAttributes.class));
+        verify(directoryRestService, times(0)).updateElement(any(UUID.class), any(ElementAttributes.class));
         wireMockUtils.verifyPutRequest(stubId, URL_MAPPINGS + "/" + ID, Map.of(), false);
     }
 
@@ -196,7 +197,7 @@ class DynamicMappingTest {
             .andReturn().getResponse().getContentAsString();
 
         assertEquals(NEW_ID, objectMapper.readValue(response, UUID.class));
-        verify(directoryService, times(1)).duplicateElement(ID, NEW_ID, DIRECTORY_ID, CREATED);
+        verify(directoryRestService, times(1)).duplicateElement(ID, NEW_ID, DIRECTORY_ID, CREATED);
         wireMockUtils.verifyPostRequest(stubId, URL_MAPPINGS + "/" + ID + "/duplicate", Map.of(), false);
     }
 
@@ -210,7 +211,7 @@ class DynamicMappingTest {
                 .queryParam(QUERY_PARAM_PARENT_DIRECTORY_ID, DIRECTORY_ID.toString()))
             .andExpect(status().isInternalServerError());
 
-        verify(directoryService, times(0)).duplicateElement(any(UUID.class), any(UUID.class), any(UUID.class), any(DirectoryElementStatus.class));
+        verify(directoryRestService, times(0)).duplicateElement(any(UUID.class), any(UUID.class), any(UUID.class), any(DirectoryElementStatus.class));
         wireMockUtils.verifyPostRequest(stubId, URL_MAPPINGS + "/" + ID + "/duplicate", Map.of(), false);
     }
 }
