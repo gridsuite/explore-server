@@ -796,6 +796,9 @@ public class ExploreService {
     }
 
     public void unloadStudy(UUID studyUuid) {
+        directoryRestService.updateElementsStatus(List.of(studyUuid), DirectoryElementStatus.DELETING);
         studyRestService.unloadStudy(studyUuid);
+        // need to add a new status for unloaded studies, because the study is still in the directory but not loaded in the server
+        directoryRestService.updateElementsStatus(List.of(studyUuid), DirectoryElementStatus.CREATED);
     }
 }
