@@ -52,8 +52,6 @@ public class DirectoryRestService {
     private static final String PARAM_DIRECTORY_NAME = "directoryName";
     private static final String PARAM_RECURSIVE_CHECK = "recursiveCheck";
     private static final String PARAM_TYPE = "type";
-    private static final String PARAM_DIRECTORY_UUID = "directoryUuid";
-    private static final String PARAM_USER_INPUT = "userInput";
     private static final String PARAM_STATUS = "status";
     private final RestClient restClient;
     @Setter

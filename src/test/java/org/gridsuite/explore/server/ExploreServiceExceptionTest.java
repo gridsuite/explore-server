@@ -12,6 +12,7 @@ import org.gridsuite.explore.server.services.filter.FilterRestService;
 import org.gridsuite.explore.server.services.filter.FilterService;
 import org.gridsuite.explore.server.services.modification.NetworkModificationRestService;
 import org.gridsuite.explore.server.services.modification.NetworkModificationService;
+import org.gridsuite.explore.server.utils.elasticsearch.DisableElasticsearch;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -32,6 +33,7 @@ import static org.mockito.Mockito.*;
  * @author Etienne Lesot <etienne.lesot at rte-france.com>
  */
 @SpringBootTest
+@DisableElasticsearch
 @AutoConfigureMockMvc
 @WithMockUser(username = "userId")
 class ExploreServiceExceptionTest {

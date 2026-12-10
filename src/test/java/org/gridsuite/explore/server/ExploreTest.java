@@ -8,6 +8,7 @@ package org.gridsuite.explore.server;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.github.tomakehurst.wiremock.WireMockServer;
 import com.github.tomakehurst.wiremock.client.WireMock;
@@ -20,6 +21,8 @@ import okhttp3.Headers;
 import okhttp3.HttpUrl;
 import okio.ByteString;
 import org.gridsuite.explore.server.dto.*;
+import org.gridsuite.explore.server.dto.elasticsearch.DirectoryElementInfos;
+import org.gridsuite.explore.server.elasticsearch.DirectoryElementInfosRepository;
 import org.gridsuite.explore.server.services.*;
 import org.gridsuite.explore.server.services.cases.CaseRestService;
 import org.gridsuite.explore.server.services.contingency.ContingencyListRestService;
@@ -60,6 +63,7 @@ import java.lang.annotation.ElementType;
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
+import java.time.Instant;
 import java.util.*;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -191,6 +195,8 @@ class ExploreTest {
     private RemoteServicesProperties remoteServicesProperties;
     @Autowired
     private ObjectMapper mapper;
+    @Autowired
+    private DirectoryElementInfosRepository directoryElementInfosRepository;
     @Autowired
     private UserAdminService userAdminService;
     @Autowired
@@ -479,9 +485,6 @@ class ExploreTest {
                     } else if (path.matches("/v1/directories/" + PARENT_DIRECTORY_UUID2 + "/elements[?]elementTypes=FILTER&recursive=false")) {
                         return new MockResponse.Builder().code(200).headers(Headers.of(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE))
                                 .body(filterAttributeList).build();
-                    } else if (path.matches("/v1/elements/indexation-infos[?]directoryUuid=directoryUuid&userInput=userInput")) {
-                        return new MockResponse.Builder().code(200).headers(Headers.of(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE))
-                                .body(GENERIC_STRING).build();
                     } else if (path.matches("/v1/elements/" + ELEMENT_UUID)) {
                         return new MockResponse.Builder().code(200).headers(Headers.of(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE))
                                 .body(newElementAttributesAsString).build();
@@ -1686,13 +1689,24 @@ class ExploreTest {
 
     @Test
     void testSearchElement() throws Exception {
-        MvcResult result = mockMvc.perform(get("/v1/explore/directories/elements/indexation-infos?userInput=userInput&directoryUuid=directoryUuid"))
+        // the search is done in the elements index, without calling the directory-server
+        directoryElementInfosRepository.deleteAll();
+        UUID searchedElementUuid = UUID.randomUUID();
+        UUID parentUuid = UUID.randomUUID();
+        directoryElementInfosRepository.saveAll(List.of(
+            DirectoryElementInfos.builder().id(searchedElementUuid).name("searchedElement").type("STUDY").owner(USER1).parentId(parentUuid)
+                .lastModificationDate(Instant.now()).pathUuid(List.of(parentUuid)).pathName(List.of("parent")).build(),
+            DirectoryElementInfos.builder().id(UUID.randomUUID()).name("otherElement").type("STUDY").owner(USER1).parentId(parentUuid)
+                .lastModificationDate(Instant.now()).pathUuid(List.of(parentUuid)).pathName(List.of("parent")).build()));
+
+        MvcResult result = mockMvc.perform(get("/v1/explore/directories/elements/indexation-infos?userInput=searched&directoryUuid=" + parentUuid))
                 .andExpect(status().isOk())
                 .andReturn();
-        assertEquals(GENERIC_STRING, result.getResponse().getContentAsString());
-
-        var requests = TestUtils.getRequestsWithBodyDone(1, server);
-        assertTrue(requests.stream().anyMatch(r -> r.getPath().contains("/v1/elements/indexation-infos")));
+        JsonNode foundElements = mapper.readTree(result.getResponse().getContentAsString()).get("content");
+        assertEquals(1, foundElements.size());
+        assertEquals(searchedElementUuid.toString(), foundElements.get(0).get("id").asText());
+        assertEquals(List.of("parent"), mapper.convertValue(foundElements.get(0).get("pathName"), new TypeReference<List<String>>() { }));
+        directoryElementInfosRepository.deleteAll();
     }
 
     @Test

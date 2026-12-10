@@ -12,7 +12,6 @@ import lombok.NonNull;
 import org.apache.commons.lang3.StringUtils;
 import org.gridsuite.explore.server.dto.*;
 import org.gridsuite.explore.server.dto.elasticsearch.DirectoryElementInfos;
-import org.gridsuite.explore.server.elasticsearch.DirectoryElementInfosRepository;
 import org.gridsuite.explore.server.error.ExploreException;
 import org.gridsuite.explore.server.services.cases.CaseRestService;
 import org.gridsuite.explore.server.services.contingency.ContingencyListRestService;
@@ -81,7 +80,6 @@ public class ExploreService {
     private final UserAdminService userAdminService;
     private final SingleLineDiagramRestService singleLineDiagramRestService;
     private final DirectoryElementInfosService directoryElementInfosService;
-    private final DirectoryElementInfosRepository directoryElementInfosRepository;
 
     private final Map<DirectoryElementType, AbstractElementService> elementServicesByType = new EnumMap<>(DirectoryElementType.class);
 
@@ -103,7 +101,8 @@ public class ExploreService {
             NotificationService notificationService,
             MonitorRestService monitorRestService,
             ExploreServerExecutionService exploreServerExecutionService,
-            SingleLineDiagramRestService singleLineDiagramRestService, DirectoryElementInfosService directoryElementInfosService, DirectoryElementInfosRepository directoryElementInfosRepository) {
+            SingleLineDiagramRestService singleLineDiagramRestService,
+            DirectoryElementInfosService directoryElementInfosService) {
         this.directoryRestService = directoryRestService;
         this.studyRestService = studyRestService;
         this.contingencyListRestService = contingencyListRestService;
@@ -122,7 +121,6 @@ public class ExploreService {
         this.exploreServerExecutionService = exploreServerExecutionService;
         this.singleLineDiagramRestService = singleLineDiagramRestService;
         this.directoryElementInfosService = directoryElementInfosService;
-        this.directoryElementInfosRepository = directoryElementInfosRepository;
 
         for (AbstractElementService elementService : elementServices) {
             elementService.getElementTypes().forEach(elementType -> this.elementServicesByType.put(elementType, elementService));
@@ -282,7 +280,6 @@ public class ExploreService {
     private void doDeleteElement(UUID id) {
         try {
             directoryRestService.updateElementsStatus(List.of(id), DirectoryElementStatus.DELETING);
-            directoryElementInfosRepository.deleteById(id);
             // FIXME dirty fix to ignore errors and still delete the elements in the directory-server. To delete when handled properly.
             delete(id);
         } catch (Exception e) {
@@ -312,7 +309,6 @@ public class ExploreService {
         if (!deletedIds.isEmpty()) {
             try {
                 directoryRestService.deleteElementsFromDirectory(deletedIds, parentDirectoryUuid);
-                directoryElementInfosRepository.deleteAllById(deletedIds);
             } catch (Exception e) {
                 LOGGER.error("Failed to remove deleted elements {} from directory", deletedIds, e);
                 failedIds.addAll(deletedIds);

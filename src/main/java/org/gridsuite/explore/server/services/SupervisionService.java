@@ -6,10 +6,17 @@
  */
 package org.gridsuite.explore.server.services;
 
+import org.apache.http.HttpHost;
+import org.gridsuite.explore.server.dto.elasticsearch.DirectoryElementInfos;
+import org.gridsuite.explore.server.elasticsearch.DirectoryElementInfosRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.data.elasticsearch.core.ElasticsearchOperations;
+import org.springframework.data.elasticsearch.core.IndexOperations;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.util.UriComponentsBuilder;
 
 import java.util.List;
@@ -25,17 +32,32 @@ public class SupervisionService {
     private final ExploreService exploreService;
     private final String directoryServerBaseUri;
     private final RestClient restClient;
+    private final DirectoryElementInfosService directoryElementInfosService;
+    private final DirectoryElementInfosRepository directoryElementInfosRepository;
+    private final ElasticsearchOperations elasticsearchOperations;
+    private final org.elasticsearch.client.RestClient elasticsearchRestClient;
 
     private static final String DIRECTORY_SERVER_API_VERSION = "v1";
     private static final String DELIMITER = "/";
     private static final String SUPERVISION_PATH = DELIMITER + "supervision";
     private static final String ELEMENTS_SERVER_ROOT_PATH = DELIMITER + DIRECTORY_SERVER_API_VERSION + DELIMITER + SUPERVISION_PATH + DELIMITER
         + "elements";
+    private static final String REINDEX_ELEMENTS_PATH = DELIMITER + DIRECTORY_SERVER_API_VERSION + SUPERVISION_PATH + DELIMITER + "elements" + DELIMITER + "reindex";
 
-    public SupervisionService(ExploreService exploreService, RestClient restClient, RemoteServicesProperties remoteServicesProperties) {
+    public SupervisionService(ExploreService exploreService,
+                              RestClient restClient,
+                              RemoteServicesProperties remoteServicesProperties,
+                              DirectoryElementInfosService directoryElementInfosService,
+                              DirectoryElementInfosRepository directoryElementInfosRepository,
+                              ElasticsearchOperations elasticsearchOperations,
+                              org.elasticsearch.client.RestClient elasticsearchRestClient) {
         this.exploreService = exploreService;
         this.directoryServerBaseUri = remoteServicesProperties.getServiceUri("directory-server");
         this.restClient = restClient;
+        this.directoryElementInfosService = directoryElementInfosService;
+        this.directoryElementInfosRepository = directoryElementInfosRepository;
+        this.elasticsearchOperations = elasticsearchOperations;
+        this.elasticsearchRestClient = elasticsearchRestClient;
     }
 
     public void deleteElements(List<UUID> uuids) {
@@ -62,6 +84,39 @@ public class SupervisionService {
 
         restClient.delete()
             .uri(directoryServerBaseUri + path)
+            .retrieve()
+            .toBodilessEntity();
+    }
+
+    public String getElasticsearchHost() {
+        HttpHost elasticsearchHost = elasticsearchRestClient.getNodes().get(0).getHost();
+        return elasticsearchHost.getHostName() + ":" + elasticsearchHost.getPort();
+    }
+
+    public String getElementsIndexName() {
+        return directoryElementInfosService.getDirectoryElementsIndexName();
+    }
+
+    public long getIndexedElementsCount() {
+        return directoryElementInfosRepository.count();
+    }
+
+    public void recreateElementsIndex() {
+        IndexOperations indexOperations = elasticsearchOperations.indexOps(DirectoryElementInfos.class);
+        if (!indexOperations.delete()) {
+            throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "Failed to delete elements ElasticSearch index");
+        }
+        if (!indexOperations.createWithMapping()) {
+            throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "Failed to create elements ElasticSearch index");
+        }
+    }
+
+    /**
+     * asks the directory-server to publish all its elements : they are indexed asynchronously, when the messages are consumed
+     */
+    public void reindexElements() {
+        restClient.post()
+            .uri(directoryServerBaseUri + REINDEX_ELEMENTS_PATH)
             .retrieve()
             .toBodilessEntity();
     }
