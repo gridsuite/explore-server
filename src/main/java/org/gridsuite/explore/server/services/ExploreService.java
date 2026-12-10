@@ -34,6 +34,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.util.CollectionUtils;
 import org.springframework.web.client.HttpStatusCodeException;
 import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
@@ -491,20 +492,46 @@ public class ExploreService {
 
     public UUID createCompositeModification(List<UUID> modificationUuids, String name,
                                             String description, UUID parentDirectoryUuid, List<String> rootNetworkTags) {
-        UUID modificationsUuid = networkModificationRestService.createCompositeModification(modificationUuids, name, rootNetworkTags);
-        // element names should always be null for the modifications because their names are stored in network modification server
-        ElementAttributes elementAttributes = new ElementAttributes(modificationsUuid, null, MODIFICATION.name(), 0L, description);
-        createDirectoryElementWithNewNameOrDeleteElement(elementAttributes, parentDirectoryUuid, getElementService(MODIFICATION)::delete);
+        String finalName = getNameCandidate(parentDirectoryUuid, name, MODIFICATION);
+        UUID modificationsUuid = networkModificationRestService.createCompositeModification(modificationUuids, finalName, rootNetworkTags, description);
+        // element names and descriptions should always be null for the modifications because theirs are stored in network modification server
+        ElementAttributes elementAttributes = new ElementAttributes(modificationsUuid, null, MODIFICATION.name(), 0L, null);
+        createDirectoryElementOrDeleteElement(elementAttributes, parentDirectoryUuid, getElementService(MODIFICATION)::delete);
         return modificationsUuid;
     }
 
-    public UUID duplicateCompositeModification(UUID sourceId, UUID parentDirectoryUuid) {
-        // create duplicated modification
-        Map<UUID, UUID> newModificationsUuids = networkModificationRestService.duplicateCompositeModifications(List.of(sourceId));
-        UUID newNetworkModification = newModificationsUuids.get(sourceId);
+    public UUID duplicateCompositeModification(UUID sourceId, UUID targetDirectoryId) {
+        UUID parentDirectoryUuid = targetDirectoryId != null ? targetDirectoryId : directoryRestService.getParentDirectoryUuid(sourceId);
+        // the real name and description of a composite modification are stored in the network modification server
+        String sourceName = getElementService(MODIFICATION).getNames(List.of(sourceId)).get(sourceId);
+        if (sourceName == null) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Composite modification " + sourceId + " not found");
+        }
+        String finalName = getNameCandidate(parentDirectoryUuid, sourceName, MODIFICATION);
+
+        // the duplicated composite is created directly with its final name
+        UUID newNetworkModification = networkModificationRestService.duplicateCompositeModifications(Map.of(sourceId, finalName)).get(sourceId);
+        ElementAttributes elementAttributes = new ElementAttributes(newNetworkModification, null, MODIFICATION.name(), 0L, null);
         // create corresponding directory element
-        duplicateDirectoryElementOrDeleteElement(sourceId, newNetworkModification, parentDirectoryUuid, getElementService(MODIFICATION)::delete);
+        createDirectoryElementOrDeleteElement(elementAttributes, parentDirectoryUuid, getElementService(MODIFICATION)::delete);
         return newNetworkModification;
+    }
+
+    // checks if this is possible to name an element of this type in this folder
+    // if it is not, return a close candidate name that is acceptable
+    public String getNameCandidate(UUID parentDirectoryUuid, String name, DirectoryElementType type) {
+        String finalName = name;
+        List<String> usedNames = getDirectoryElements(parentDirectoryUuid, List.of(type.name()), false).stream()
+                .map(ElementAttributes::getElementName)
+                .toList();
+
+        int n = 1;
+        while (usedNames.contains(finalName)) {
+            finalName = name + '(' + n + ')';
+            n++;
+        }
+
+        return finalName;
     }
 
     public void assertCanCreateCase() {
