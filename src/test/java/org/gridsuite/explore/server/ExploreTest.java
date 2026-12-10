@@ -1442,10 +1442,15 @@ class ExploreTest {
     }
 
     private void stubMoveElements(List<ElementAttributes> movedElements, List<ElementAttributes> targetDirectoryElements) throws Exception {
-        String ids = movedElements.stream().map(e -> e.getElementUuid().toString()).collect(Collectors.joining(","));
+        String ids = movedElements.stream().map(e -> "ids=" + e.getElementUuid()).collect(Collectors.joining("&"));
         wireMockServer.stubFor(WireMock.any(WireMock.urlPathEqualTo("/v1/elements/authorized"))
                 .willReturn(WireMock.ok()));
-        wireMockServer.stubFor(WireMock.get(WireMock.urlEqualTo("/v1/elements?ids=" + ids))
+        wireMockServer.stubFor(WireMock.get(WireMock.urlEqualTo("/v1/elements/types?" + ids + "&strictMode=false"))
+                .willReturn(WireMock.okJson(mapper.writeValueAsString(movedElements.stream()
+                        .collect(Collectors.groupingBy(ElementAttributes::getType,
+                                Collectors.mapping(ElementAttributes::getElementUuid, Collectors.toList())))))));
+        String elementIds = movedElements.stream().map(e -> e.getElementUuid().toString()).collect(Collectors.joining(","));
+        wireMockServer.stubFor(WireMock.get(WireMock.urlEqualTo("/v1/elements?ids=" + elementIds))
                 .willReturn(WireMock.okJson(mapper.writeValueAsString(movedElements))));
         // names and target directory elements are requested by type, as the directory server would answer
         Map<String, List<ElementAttributes>> movedElementsByType = movedElements.stream()
