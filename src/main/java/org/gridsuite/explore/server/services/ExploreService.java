@@ -568,6 +568,7 @@ public class ExploreService {
 
     public void moveElementsDirectory(List<UUID> elementsUuids, UUID targetDirectoryUuid) {
         // checks name unicity by element type before moving the elements
+        // TODO : seulement type ici
         List<ElementAttributes> elementsAttributes = directoryRestService.getElementsInfos(elementsUuids, null);
         Set<UUID> movedUuids = new HashSet<>(elementsUuids);
 
@@ -598,6 +599,7 @@ public class ExploreService {
             return getElementService(type).getNames(ids);
         } else {
             // if the user didn't specify a type, then the types of each elements have to be determined
+            // TODO : seulement type ici
             Map<String, List<UUID>> idsByType = directoryRestService.getElementsInfos(ids, null, false).stream()
                     .collect(Collectors.groupingBy(
                             ElementAttributes::getType,
