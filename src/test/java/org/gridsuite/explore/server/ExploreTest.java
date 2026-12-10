@@ -20,7 +20,9 @@ import okhttp3.Headers;
 import okhttp3.HttpUrl;
 import okio.ByteString;
 import org.gridsuite.explore.server.dto.*;
-import org.gridsuite.explore.server.services.*;
+import org.gridsuite.explore.server.services.ExploreService;
+import org.gridsuite.explore.server.services.RemoteServicesProperties;
+import org.gridsuite.explore.server.services.UserAdminService;
 import org.gridsuite.explore.server.services.cases.CaseRestService;
 import org.gridsuite.explore.server.services.contingency.ContingencyListRestService;
 import org.gridsuite.explore.server.services.directory.DirectoryRestService;
@@ -1654,6 +1656,8 @@ class ExploreTest {
     void testUnloadStudy() throws Exception {
         wireMockServer.stubFor(WireMock.post(WireMock.urlEqualTo("/v1/studies/" + PRIVATE_STUDY_UUID + "/unload"))
                 .willReturn(WireMock.ok()));
+        doNothing().when(directoryRestService).updateElementsStatus(List.of(PRIVATE_STUDY_UUID), DirectoryElementStatus.DELETING);
+        doNothing().when(directoryRestService).updateElementsStatus(List.of(PRIVATE_STUDY_UUID), DirectoryElementStatus.CREATED);
         mockMvc.perform(post("/v1/explore/studies/{studyId}/unload", PRIVATE_STUDY_UUID))
                 .andExpect(status().isOk());
 
