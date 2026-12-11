@@ -7,7 +7,7 @@
 package org.gridsuite.explore.server.services.contingency;
 
 import lombok.Setter;
-import org.gridsuite.explore.server.services.RemoteServicesProperties;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
@@ -30,8 +30,8 @@ public class ContingencyListRestService {
     private String actionsServerBaseUri;
     private final RestClient restClient;
 
-    public ContingencyListRestService(RestClient restClient, RemoteServicesProperties remoteServicesProperties) {
-        this.actionsServerBaseUri = remoteServicesProperties.getServiceUri("actions-server");
+    public ContingencyListRestService(RestClient restClient, @Value("${gridsuite.services.actions-server.base-uri:http://actions-server/}") String actionsServerBaseUri) {
+        this.actionsServerBaseUri = actionsServerBaseUri;
         this.restClient = restClient;
     }
 

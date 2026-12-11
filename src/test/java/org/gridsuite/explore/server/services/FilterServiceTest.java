@@ -35,7 +35,7 @@ class FilterServiceTest {
     void setUp() {
         RestClient.Builder restClientBuilder = RestClient.builder();
         server = MockRestServiceServer.bindTo(restClientBuilder).build();
-        filterRestService = new FilterRestService(restClientBuilder.build(), new RemoteServicesProperties());
+        filterRestService = new FilterRestService(restClientBuilder.build(), "http://filter-server/");
         filterRestService.setFilterServerBaseUri(BASE_URI);
     }
 

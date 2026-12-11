@@ -35,7 +35,7 @@ class MonitorServiceTest {
     void setUp() {
         wireMockServer = new WireMockServer(wireMockConfig().dynamicPort());
         wireMockServer.start();
-        monitorRestService = new MonitorRestService(RestClient.builder(), new RemoteServicesProperties());
+        monitorRestService = new MonitorRestService(RestClient.builder(), "http://monitor-server/");
         monitorRestService.setMonitorServerBaseUri(wireMockServer.baseUrl());
     }
 
