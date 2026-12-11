@@ -29,16 +29,16 @@ public class RestClientConfig {
 
     @Bean
     public RestClientCustomizer restClientCustomizer() {
-        return builder -> builder
-            .messageConverters(messageConverters -> {
-                //find and replace Jackson message converter with our own
+        return builder -> builder.configureMessageConverters(convertersBuilder ->
+            convertersBuilder.configureMessageConvertersList(messageConverters -> {
                 for (int i = 0; i < messageConverters.size(); i++) {
                     final HttpMessageConverter<?> httpMessageConverter = messageConverters.get(i);
                     if (httpMessageConverter instanceof MappingJackson2HttpMessageConverter) {
                         messageConverters.set(i, mappingJackson2HttpMessageConverter());
                     }
                 }
-            });
+            })
+        );
     }
 
     public MappingJackson2HttpMessageConverter mappingJackson2HttpMessageConverter() {
