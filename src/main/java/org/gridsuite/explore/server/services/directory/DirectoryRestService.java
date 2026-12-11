@@ -313,6 +313,20 @@ public class DirectoryRestService {
                 .body(new ParameterizedTypeReference<>() { });
     }
 
+    public Map<String, List<UUID>> getIdsByElementType(List<UUID> ids) {
+        String path = UriComponentsBuilder
+                .fromPath(ELEMENTS_PATH + "/types")
+                .queryParam(PARAM_IDS, ids)
+                .queryParam("strictMode", false)
+                .buildAndExpand()
+                .toUriString();
+
+        return restClient.get()
+                .uri(directoryServerBaseUri + path)
+                .retrieve()
+                .body(new ParameterizedTypeReference<>() { });
+    }
+
     public void updateElement(UUID elementUuid, ElementAttributes elementAttributes) {
         String path = UriComponentsBuilder
                 .fromPath(ELEMENT_PATH)

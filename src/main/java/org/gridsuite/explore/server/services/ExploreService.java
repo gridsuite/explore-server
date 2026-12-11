@@ -567,10 +567,29 @@ public class ExploreService {
     }
 
     public void moveElementsDirectory(List<UUID> elementsUuids, UUID targetDirectoryUuid) {
+        // checks name unicity by element type before moving the elements
+        Map<String, List<UUID>> idsByType = directoryRestService.getIdsByElementType(elementsUuids);
+        Set<UUID> movedUuids = new HashSet<>(elementsUuids);
+
+        idsByType.forEach((type, ids) -> {
+            Set<String> usedNames = getDirectoryElements(targetDirectoryUuid, List.of(type), false).stream()
+                    // the moved elements may already be in the target directory
+                    .filter(element -> !movedUuids.contains(element.getElementUuid()))
+                    .map(ElementAttributes::getElementName)
+                    .collect(Collectors.toCollection(HashSet::new));
+
+            getElementService(type).getNames(ids).values().forEach(name -> {
+                if (!usedNames.add(name)) {
+                    throw new ExploreException(DIRECTORY_ELEMENT_NAME_CONFLICT,
+                            String.format("Element with the same type and name '%s' already exists in the directory !", name),
+                            Map.of("elementName", name));
+                }
+            });
+        });
+
         directoryRestService.moveElementsDirectory(elementsUuids, targetDirectoryUuid);
         List<ElementAttributes> elementsAttributes = directoryRestService.getElementsInfos(elementsUuids, null);
         elementsAttributes.forEach(this::notifyElementMoved);
-
     }
 
     public Map<UUID, String> getElementsNames(List<UUID> ids, String type) {
@@ -578,10 +597,7 @@ public class ExploreService {
             return getElementService(type).getNames(ids);
         } else {
             // if the user didn't specify a type, then the types of each elements have to be determined
-            Map<String, List<UUID>> idsByType = directoryRestService.getElementsInfos(ids, null, false).stream()
-                    .collect(Collectors.groupingBy(
-                            ElementAttributes::getType,
-                            Collectors.mapping(ElementAttributes::getElementUuid, Collectors.toList())));
+            Map<String, List<UUID>> idsByType = directoryRestService.getIdsByElementType(ids);
             Map<UUID, String> names = new HashMap<>();
             idsByType.forEach((elementType, elementIds) ->
                     names.putAll(getElementService(elementType).getNames(elementIds)));

@@ -53,6 +53,7 @@ import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.util.ResourceUtils;
 
 import java.io.FileInputStream;
@@ -131,7 +132,6 @@ class ExploreTest {
     private static final String USER_UNEXPECTED_ERROR = "unexpectedErrorUser";
     private static final String FILTER_CONTINGENCY_LIST = "filterContingencyList";
     private static final String FILTER_CONTINGENCY_LIST_2 = "filterContingencyList2";
-    private static final String FILTER = "FILTER";
     private final Map<String, Object> specificMetadata = Map.of("equipmentType", "GENERATOR", "id", FILTER_UUID);
     private final Map<String, Object> specificMetadata2 = Map.of("equipmentType", "LINE", "id", FILTER_UUID_2);
     private final Map<String, Object> caseSpecificMetadata = Map.of("uuid", CASE_UUID, "name", TEST_FILE, "format", "XIIDM");
@@ -249,9 +249,9 @@ class ExploreTest {
                 "CONTINGENCY_LIST", USER1, 0, null));
         String listOfFormContingencyListAttributesAsString = mapper.writeValueAsString(List.of(new ElementAttributes(CONTINGENCY_LIST_UUID, FILTER_CONTINGENCY_LIST, "CONTINGENCY_LIST", USER1, 0,
                 null)));
-        String filterAttributesAsString = mapper.writeValueAsString(new ElementAttributes(FILTER_UUID, FILTER_CONTINGENCY_LIST, FILTER, USER1, 0, null));
-        String filter2AttributesAsString = mapper.writeValueAsString(new ElementAttributes(FILTER_UUID_2, FILTER_CONTINGENCY_LIST_2, FILTER, USER1, 0, null));
-        String listOfFilterAttributesAsString = mapper.writeValueAsString(List.of(new ElementAttributes(FILTER_UUID, FILTER_CONTINGENCY_LIST, FILTER, USER1, 0, null)));
+        String filterAttributesAsString = mapper.writeValueAsString(new ElementAttributes(FILTER_UUID, FILTER_CONTINGENCY_LIST, DirectoryElementType.FILTER.name(), USER1, 0, null));
+        String filter2AttributesAsString = mapper.writeValueAsString(new ElementAttributes(FILTER_UUID_2, FILTER_CONTINGENCY_LIST_2, DirectoryElementType.FILTER.name(), USER1, 0, null));
+        String listOfFilterAttributesAsString = mapper.writeValueAsString(List.of(new ElementAttributes(FILTER_UUID, FILTER_CONTINGENCY_LIST, DirectoryElementType.FILTER.name(), USER1, 0, null)));
         String directoryAttributesAsString = mapper.writeValueAsString(new ElementAttributes(PARENT_DIRECTORY_UUID, "directory", "DIRECTORY", USER1, 0, null));
         String caseElementAttributesAsString = mapper.writeValueAsString(new ElementAttributes(CASE_UUID, "case", "CASE", USER1, 0L, null));
         String duplicatedCaseElementAttributesAsString = mapper.writeValueAsString(new ElementAttributes(CASE_COPY_UUID, "duplicated case", "CASE", USER1, 0L, "duplicated case description"));
@@ -855,8 +855,8 @@ class ExploreTest {
         mockMvc.perform(get("/v1/explore/elements/metadata?ids=" + FILTER_UUID + "," + PRIVATE_STUDY_UUID + "," + CONTINGENCY_LIST_UUID))
                 .andExpectAll(status().isOk());
 
-        ElementAttributes filter1 = new ElementAttributes(FILTER_UUID, FILTER_CONTINGENCY_LIST, FILTER, USER1, 0L, null, specificMetadata);
-        ElementAttributes filter2 = new ElementAttributes(FILTER_UUID_2, FILTER_CONTINGENCY_LIST_2, FILTER, USER1, 0L, null, specificMetadata2);
+        ElementAttributes filter1 = new ElementAttributes(FILTER_UUID, FILTER_CONTINGENCY_LIST, DirectoryElementType.FILTER.name(), USER1, 0L, null, specificMetadata);
+        ElementAttributes filter2 = new ElementAttributes(FILTER_UUID_2, FILTER_CONTINGENCY_LIST_2, DirectoryElementType.FILTER.name(), USER1, 0L, null, specificMetadata2);
         ElementAttributes caseElement = new ElementAttributes(CASE_UUID, "case", "CASE", USER1, 0L, null, caseSpecificMetadata);
 
         mockMvc.perform(get("/v1/explore/elements/metadata?ids=" + FILTER_UUID + "," + FILTER_UUID_2 + "&equipmentTypes=&elementTypes=FILTER"))
@@ -1125,7 +1125,7 @@ class ExploreTest {
         MvcResult result = mockMvc.perform(
                 get("/v1/explore/elements/name?ids=" + ELEMENT_UUID +
                         "&ids=" + ELEMENT_UUID_2 +
-                        "&type=" + FILTER))
+                        "&type=" + DirectoryElementType.FILTER.name()))
             .andExpect(status().isOk())
             .andReturn();
         String res = result.getResponse().getContentAsString();
@@ -1443,15 +1443,74 @@ class ExploreTest {
         ).andExpect(status().isOk());
     }
 
-    @Test
-    void testMoveElementsDirectory() throws Exception {
-        ElementAttributes elementAttributes = new ElementAttributes();
-        elementAttributes.setElementName(STUDY1);
-        mockMvc.perform(put("/v1/explore/elements?targetDirectoryUuid={parentDirectoryUuid}",
-                PARENT_DIRECTORY_UUID)
+    private void stubMoveElements(List<ElementAttributes> movedElements, List<ElementAttributes> targetDirectoryElements) throws Exception {
+        String ids = movedElements.stream().map(e -> "ids=" + e.getElementUuid()).collect(Collectors.joining("&"));
+        wireMockServer.stubFor(WireMock.any(WireMock.urlPathEqualTo("/v1/elements/authorized"))
+                .willReturn(WireMock.ok()));
+        wireMockServer.stubFor(WireMock.get(WireMock.urlEqualTo("/v1/elements/types?" + ids + "&strictMode=false"))
+                .willReturn(WireMock.okJson(mapper.writeValueAsString(movedElements.stream()
+                        .collect(Collectors.groupingBy(ElementAttributes::getType,
+                                Collectors.mapping(ElementAttributes::getElementUuid, Collectors.toList())))))));
+        String elementIds = movedElements.stream().map(e -> e.getElementUuid().toString()).collect(Collectors.joining(","));
+        wireMockServer.stubFor(WireMock.get(WireMock.urlEqualTo("/v1/elements?ids=" + elementIds))
+                .willReturn(WireMock.okJson(mapper.writeValueAsString(movedElements))));
+        // names and target directory elements are requested by type, as the directory server would answer
+        Map<String, List<ElementAttributes>> movedElementsByType = movedElements.stream()
+                .collect(Collectors.groupingBy(ElementAttributes::getType));
+        for (Map.Entry<String, List<ElementAttributes>> entry : movedElementsByType.entrySet()) {
+            String type = entry.getKey();
+            String namesQuery = entry.getValue().stream().map(e -> "ids=" + e.getElementUuid()).collect(Collectors.joining("&"));
+            wireMockServer.stubFor(WireMock.get(WireMock.urlEqualTo("/v1/elements/names?" + namesQuery + "&strictMode=false"))
+                    .willReturn(WireMock.okJson(mapper.writeValueAsString(entry.getValue().stream()
+                            .collect(Collectors.toMap(ElementAttributes::getElementUuid, ElementAttributes::getElementName))))));
+            wireMockServer.stubFor(WireMock.get(WireMock.urlEqualTo("/v1/directories/" + PARENT_DIRECTORY_UUID + "/elements?elementTypes=" + type + "&recursive=false"))
+                    .willReturn(WireMock.okJson(mapper.writeValueAsString(targetDirectoryElements.stream()
+                            .filter(e -> type.equals(e.getType()))
+                            .toList()))));
+        }
+        wireMockServer.stubFor(WireMock.put(WireMock.urlPathEqualTo("/v1/elements"))
+                .willReturn(WireMock.ok()));
+        wireMockServer.stubFor(WireMock.post(WireMock.urlPathMatching("/v1/studies/.*/notification"))
+                .willReturn(WireMock.ok()));
+    }
+
+    private ResultActions moveElements(List<UUID> elementsUuids) throws Exception {
+        return mockMvc.perform(put("/v1/explore/elements?targetDirectoryUuid={parentDirectoryUuid}", PARENT_DIRECTORY_UUID)
                 .contentType(MediaType.APPLICATION_JSON)
-                .content(mapper.writeValueAsString(List.of(ELEMENT_UUID, PUBLIC_STUDY_UUID)))
-        ).andExpect(status().isOk());
+                .content(mapper.writeValueAsString(elementsUuids)));
+    }
+
+    @Test
+    @UsesWireMock
+    void testMoveElementsDirectory() throws Exception {
+        UUID studyUuid = UUID.randomUUID();
+        UUID filterUuid = UUID.randomUUID();
+        // the target directory contains elements with the same names as the moved ones but with other types:
+        // no conflict since the check is done by type
+        stubMoveElements(
+                List.of(new ElementAttributes(studyUuid, STUDY1, DirectoryElementType.STUDY.name(), USER1, 0, null),
+                        new ElementAttributes(filterUuid, FILTER_CONTINGENCY_LIST, DirectoryElementType.FILTER.name(), USER1, 0, null)),
+                List.of(new ElementAttributes(UUID.randomUUID(), STUDY1, DirectoryElementType.FILTER.name(), USER1, 0, null),
+                        new ElementAttributes(UUID.randomUUID(), FILTER_CONTINGENCY_LIST, DirectoryElementType.STUDY.name(), USER1, 0, null)));
+
+        moveElements(List.of(studyUuid, filterUuid)).andExpect(status().isOk());
+
+        wireMockServer.verify(1, WireMock.putRequestedFor(WireMock.urlEqualTo("/v1/elements?targetDirectoryUuid=" + PARENT_DIRECTORY_UUID)));
+        wireMockServer.verify(1, WireMock.postRequestedFor(WireMock.urlPathEqualTo("/v1/studies/" + studyUuid + "/notification")));
+        wireMockServer.verify(1, WireMock.getRequestedFor(WireMock.urlPathEqualTo("/v1/elements")));
+    }
+
+    @Test
+    @UsesWireMock
+    void testMoveElementsDirectoryNameConflictWithTargetDirectory() throws Exception {
+        UUID studyUuid = UUID.randomUUID();
+        stubMoveElements(
+                List.of(new ElementAttributes(studyUuid, STUDY1, "STUDY", USER1, 0, null)),
+                List.of(new ElementAttributes(UUID.randomUUID(), STUDY1, "STUDY", USER1, 0, null)));
+
+        moveElements(List.of(studyUuid)).andExpect(status().isConflict());
+
+        wireMockServer.verify(0, WireMock.putRequestedFor(WireMock.urlPathEqualTo("/v1/elements")));
     }
 
     @Test
