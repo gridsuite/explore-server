@@ -402,6 +402,22 @@ public class DirectoryRestService {
                 .toBodilessEntity();
     }
 
+    public Map<UUID, PermissionType> getElementsPermissions(Collection<UUID> elementUuids) {
+        if (elementUuids.isEmpty()) {
+            return Map.of();
+        }
+        var path = UriComponentsBuilder.fromPath(DIRECTORIES_SERVER_ROOT_PATH + DELIMITER + "elements/permissions")
+                .queryParam("ids", elementUuids)
+                .buildAndExpand()
+                .toUriString();
+
+        Map<UUID, PermissionType> permissions = restClient.get()
+                .uri(directoryServerBaseUri + path)
+                .retrieve()
+                .body(new ParameterizedTypeReference<>() { });
+        return permissions == null ? Map.of() : permissions;
+    }
+
     public void updateElementsStatus(List<UUID> elementUuids, DirectoryElementStatus status) {
         if (elementUuids == null || elementUuids.isEmpty()) {
             return;

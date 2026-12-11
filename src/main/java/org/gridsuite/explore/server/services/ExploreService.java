@@ -837,6 +837,8 @@ public class ExploreService {
     }
 
     public void unloadStudy(UUID studyUuid) {
+        directoryRestService.updateElementsStatus(List.of(studyUuid), DirectoryElementStatus.UNLOADING);
         studyRestService.unloadStudy(studyUuid);
+        directoryRestService.updateElementsStatus(List.of(studyUuid), DirectoryElementStatus.UNLOADED);
     }
 }
