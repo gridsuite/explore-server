@@ -53,7 +53,7 @@
         <sonar.organization>gridsuite</sonar.organization>
         <sonar.projectKey>org.gridsuite:explore-server</sonar.projectKey>
         <!-- FIXME remove this in the next gridsuite-dependencies update -->
-        <powsybl-ws-commons.version>1.42.0</powsybl-ws-commons.version>
+        <powsybl-ws-commons.version>1.43.0-SNAPSHOT</powsybl-ws-commons.version>
     </properties>
 
     <build>
@@ -158,6 +158,11 @@
         <dependency>
             <groupId>com.powsybl</groupId>
             <artifactId>powsybl-config-classic</artifactId>
+            <scope>runtime</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-micrometer-tracing-opentelemetry</artifactId>
             <scope>runtime</scope>
         </dependency>
         <dependency>
