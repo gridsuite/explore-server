@@ -20,7 +20,9 @@ import okhttp3.Headers;
 import okhttp3.HttpUrl;
 import okio.ByteString;
 import org.gridsuite.explore.server.dto.*;
-import org.gridsuite.explore.server.services.*;
+import org.gridsuite.explore.server.services.ExploreService;
+import org.gridsuite.explore.server.services.RemoteServicesProperties;
+import org.gridsuite.explore.server.services.UserAdminService;
 import org.gridsuite.explore.server.services.cases.CaseRestService;
 import org.gridsuite.explore.server.services.contingency.ContingencyListRestService;
 import org.gridsuite.explore.server.services.directory.DirectoryRestService;
@@ -1793,4 +1795,27 @@ class ExploreTest {
                         .queryParam("parentDirectoryUuid", PARENT_DIRECTORY_UUID.toString()))
                 .andExpect(status().isConflict());
     }
+
+    @Test
+    @UsesWireMock
+    void testGetElementsPermissions() throws Exception {
+        List<UUID> elementUuids = List.of(
+                UUID.fromString("4b9d717d-cf08-4c7a-a0fb-07ff15010fbb"),
+                UUID.fromString("5b01e2d7-afad-4b28-90de-874905d0b552"),
+                UUID.fromString("29491e8c-7128-4100-99a5-4006ccb9b4c2"));
+        Map<UUID, PermissionType> permissions = Map.of(
+                elementUuids.get(0), PermissionType.READ,
+                elementUuids.get(1), PermissionType.WRITE);
+        wireMockServer.stubFor(WireMock.get(WireMock.urlPathEqualTo("/v1/elements/permissions"))
+                .withQueryParam("ids", WireMock.havingExactly(elementUuids.stream().map(UUID::toString).toArray(String[]::new)))
+                .willReturn(WireMock.okJson(mapper.writeValueAsString(permissions))));
+
+        mockMvc.perform(get("/v1/explore/elements/permissions")
+                        .param("ids", elementUuids.stream().map(UUID::toString).toArray(String[]::new)))
+                .andExpect(status().isOk())
+                .andExpect(content().json(mapper.writeValueAsString(permissions)));
+
+        verify(directoryRestService).getElementsPermissions(elementUuids);
+    }
+
 }
