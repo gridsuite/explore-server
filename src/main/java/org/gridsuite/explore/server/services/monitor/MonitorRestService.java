@@ -27,20 +27,16 @@ public class MonitorRestService {
     public static final String PROCESS_CONFIGS_PATH = DELIMITER + "process-configs";
     private static final String UUID_URL = "{uuid}";
 
-    private String monitorServerBaseUri;
-
     private final RestClient.Builder restClientBuilder;
 
     private RestClient restClient;
 
     public MonitorRestService(RestClient.Builder restClientBuilder, @Value("${gridsuite.services.monitor-server.base-uri:http://monitor-server/}") String monitorServerBaseUri) {
         this.restClientBuilder = restClientBuilder;
-        this.monitorServerBaseUri = monitorServerBaseUri;
         this.restClient = restClientBuilder.baseUrl(monitorServerBaseUri + DELIMITER + MONITOR_API_VERSION).build();
     }
 
     public void setMonitorServerBaseUri(String monitorServerBaseUri) {
-        this.monitorServerBaseUri = monitorServerBaseUri;
         this.restClient = restClientBuilder.baseUrl(monitorServerBaseUri + DELIMITER + MONITOR_API_VERSION).build();
     }
 

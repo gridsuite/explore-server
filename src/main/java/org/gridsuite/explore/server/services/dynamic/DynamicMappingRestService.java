@@ -23,8 +23,6 @@ public class DynamicMappingRestService {
     private static final String DELIMITER = "/";
     public static final String MAPPING_PATH = DELIMITER + "mappings";
 
-    private String dynamicMappingServerBaseUri;
-
     private final RestClient.Builder restClientBuilder;
 
     private RestClient restClient;
@@ -32,12 +30,10 @@ public class DynamicMappingRestService {
     public DynamicMappingRestService(RestClient.Builder restClientBuilder,
             @Value("${gridsuite.services.dynamic-mapping-server.base-uri:http://dynamic-mapping-server/}") String dynamicMappingServerBaseUri) {
         this.restClientBuilder = restClientBuilder;
-        this.dynamicMappingServerBaseUri = dynamicMappingServerBaseUri;
         this.restClient = restClientBuilder.baseUrl(dynamicMappingServerBaseUri + DELIMITER + DYNAMIC_MAPPING_API_VERSION).build();
     }
 
     public void setDynamicMappingServerBaseUri(String dynamicMappingServerBaseUri) {
-        this.dynamicMappingServerBaseUri = dynamicMappingServerBaseUri;
         this.restClient = restClientBuilder.baseUrl(dynamicMappingServerBaseUri + DELIMITER + DYNAMIC_MAPPING_API_VERSION).build();
     }
 
