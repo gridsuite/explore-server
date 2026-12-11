@@ -21,7 +21,6 @@ import okhttp3.HttpUrl;
 import okio.ByteString;
 import org.gridsuite.explore.server.dto.*;
 import org.gridsuite.explore.server.services.ExploreService;
-import org.gridsuite.explore.server.services.RemoteServicesProperties;
 import org.gridsuite.explore.server.services.UserAdminService;
 import org.gridsuite.explore.server.services.cases.CaseRestService;
 import org.gridsuite.explore.server.services.contingency.ContingencyListRestService;
