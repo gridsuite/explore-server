@@ -1721,6 +1721,8 @@ class ExploreTest {
     void testUnloadStudy() throws Exception {
         wireMockServer.stubFor(WireMock.post(WireMock.urlEqualTo("/v1/studies/" + PRIVATE_STUDY_UUID + "/unload"))
                 .willReturn(WireMock.ok()));
+        doNothing().when(directoryRestService).updateElementsStatus(List.of(PRIVATE_STUDY_UUID), DirectoryElementStatus.UNLOADING);
+        doNothing().when(directoryRestService).updateElementsStatus(List.of(PRIVATE_STUDY_UUID), DirectoryElementStatus.UNLOADED);
         mockMvc.perform(post("/v1/explore/studies/{studyId}/unload", PRIVATE_STUDY_UUID))
                 .andExpect(status().isOk());
 
