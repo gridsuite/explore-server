@@ -1515,8 +1515,12 @@ class ExploreTest {
         assertEquals(newDirectoryAttributesAsString, result.getResponse().getContentAsString());
 
         var requests = TestUtils.getRequestsWithBodyDone(1, server);
-        assertTrue(requests.stream().anyMatch(r -> r.getPath().contains("/v1/directories/" + PARENT_DIRECTORY_UUID2 + "/elements?allowNewName=false")
-                && r.getBody().equals(newDirectoryAttributesAsString)));
+        var request = requests.stream()
+                .filter(r -> r.getPath().contains("/v1/directories/" + PARENT_DIRECTORY_UUID2 + "/elements?allowNewName=false"))
+                .findFirst()
+                .orElse(null);
+        assertNotNull(request, requests.stream().map(r -> r.getPath() + " " + r.getBody()).toList().toString());
+        assertEquals(mapper.readTree(newDirectoryAttributesAsString), mapper.readTree(request.getBody()));
     }
 
     @Test

@@ -467,7 +467,8 @@ class StudyImportTest {
                         .withBody(objectMapper.writeValueAsString(new ElementAttributes(CASE_UUID, "case-valid.xiidm", "CASE", USER_ID, 0L, DESCRIPTION)))));
         wireMockServer.stubFor(get(urlPathEqualTo("/v1/elements/" + PARENT_DIRECTORY_UUID))
                 .willReturn(aResponse().withStatus(200).withHeader("Content-Type", "application/json")
-                        .withBody(objectMapper.writeValueAsString(new ElementAttributes(PARENT_DIRECTORY_UUID, "Parent directory", "DIRECTORY", USER_ID, 0L, null)))));
+                        .withBody(objectMapper.writeValueAsString(
+                                new ElementAttributes(PARENT_DIRECTORY_UUID, "Parent directory", "DIRECTORY", USER_ID, 0L, null)))));
         wireMockServer.stubFor(get(urlPathEqualTo("/v1/directories/" + PARENT_DIRECTORY_UUID + "/elements"))
                 .willReturn(aResponse().withStatus(200).withHeader("Content-Type", "application/json")
                         .withBody(objectMapper.writeValueAsString(List.of(new ElementAttributes(CASE_UUID, "case-valid.xiidm", "CASE", USER_ID, 0L, DESCRIPTION))))));
@@ -503,6 +504,14 @@ class StudyImportTest {
         wireMockServer.stubFor(post(urlPathEqualTo("/v1/network-modifications"))
                 .willReturn(aResponse().withStatus(200).withHeader("Content-Type", "application/json")
                         .withBody("{\"modificationUuids\":[\"" + newCompositeInGroup + "\"],\"modificationResults\":[]}")));
+        wireMockServer.stubFor(get(urlPathEqualTo("/v1/elements/" + PARENT_DIRECTORY_UUID))
+                .willReturn(aResponse().withStatus(200).withHeader("Content-Type", "application/json")
+                        .withBody(objectMapper.writeValueAsString(new ElementAttributes(PARENT_DIRECTORY_UUID, "Parent directory", "DIRECTORY", USER_ID, 0L, null)))));
+        wireMockServer.stubFor(get(urlPathEqualTo("/v1/directories/" + PARENT_DIRECTORY_UUID + "/elements"))
+                .willReturn(aResponse().withStatus(200).withHeader("Content-Type", "application/json").withBody("[]")));
+        wireMockServer.stubFor(post(urlEqualTo("/v1/directories/" + PARENT_DIRECTORY_UUID + "/elements?allowNewName=false"))
+                .willReturn(aResponse().withStatus(200).withHeader("Content-Type", "application/json")
+                        .withBody(objectMapper.writeValueAsString(new ElementAttributes(UUID.randomUUID(), STUDY_NAME, "DIRECTORY", USER_ID, 0L, null)))));
 
         String sharedFilter = "{\"id\":\"" + oldSharedFilter + "\",\"type\":\"EXPERT\",\"equipmentType\":\"GENERATOR\"}";
         String modificationFilter = "{\"id\":\"" + oldModificationFilter + "\",\"type\":\"EXPERT\",\"equipmentType\":\"LINE\"}";
