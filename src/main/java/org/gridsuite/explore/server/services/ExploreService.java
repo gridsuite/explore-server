@@ -11,6 +11,19 @@ import jakarta.annotation.Nullable;
 import org.apache.commons.lang3.StringUtils;
 import org.gridsuite.explore.server.dto.*;
 import org.gridsuite.explore.server.error.ExploreException;
+import org.gridsuite.explore.server.services.cases.CaseRestService;
+import org.gridsuite.explore.server.services.contingency.ContingencyListRestService;
+import org.gridsuite.explore.server.services.diagram.SingleLineDiagramRestService;
+import org.gridsuite.explore.server.services.directory.DirectoryRestService;
+import org.gridsuite.explore.server.services.dynamic.DynamicMappingRestService;
+import org.gridsuite.explore.server.services.filter.FilterRestService;
+import org.gridsuite.explore.server.services.modification.NetworkModificationRestService;
+import org.gridsuite.explore.server.services.monitor.MonitorRestService;
+import org.gridsuite.explore.server.services.parameters.ParametersRestService;
+import org.gridsuite.explore.server.services.spreadsheet.SpreadsheetConfigCollectionRestService;
+import org.gridsuite.explore.server.services.spreadsheet.SpreadsheetConfigRestService;
+import org.gridsuite.explore.server.services.study.StudyRestService;
+import org.gridsuite.explore.server.services.workspace.WorkspaceRestService;
 import org.gridsuite.explore.server.utils.ContingencyListType;
 import org.gridsuite.explore.server.utils.ParametersType;
 import org.slf4j.Logger;
@@ -18,8 +31,10 @@ import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
+import org.springframework.util.CollectionUtils;
 import org.springframework.web.client.HttpStatusCodeException;
 import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
@@ -29,8 +44,8 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import static org.gridsuite.explore.server.dto.DirectoryElementStatus.CREATING;
-import static org.gridsuite.explore.server.error.ExploreBusinessErrorCode.ELEMENT_ALREADY_EXISTS;
-import static org.gridsuite.explore.server.error.ExploreBusinessErrorCode.EXPLORE_MAX_ELEMENTS_EXCEEDED;
+import static org.gridsuite.explore.server.dto.DirectoryElementType.*;
+import static org.gridsuite.explore.server.error.ExploreBusinessErrorCode.*;
 
 /**
  * @author Etienne Homer <etienne.homer at rte-france.com>
@@ -39,84 +54,100 @@ import static org.gridsuite.explore.server.error.ExploreBusinessErrorCode.EXPLOR
 
 @Service
 public class ExploreService {
-    static final String STUDY = "STUDY";
-    static final String CASE = "CASE";
-    static final String CONTINGENCY_LIST = "CONTINGENCY_LIST";
-    static final String FILTER = "FILTER";
-    public static final String MODIFICATION = "MODIFICATION"; // only for composite modification
-    static final String DIRECTORY = "DIRECTORY";
-    static final String SPREADSHEET_CONFIG = "SPREADSHEET_CONFIG";
-    static final String SPREADSHEET_CONFIG_COLLECTION = "SPREADSHEET_CONFIG_COLLECTION";
-    static final String DIAGRAM_CONFIG = "DIAGRAM_CONFIG";
-    static final String WORKSPACE = "WORKSPACE";
-    static final String PROCESS_CONFIG = "PROCESS_CONFIG";
-    static final String DYNAMIC_MAPPING = "DYNAMIC_MAPPING";
+    private static final Logger LOGGER = LoggerFactory.getLogger(ExploreService.class);
 
-    private final DirectoryService directoryService;
-    private final StudyService studyService;
-    private final ContingencyListService contingencyListService;
-    private final NetworkModificationService networkModificationService;
-    private final FilterService filterService;
-    private final CaseService caseService;
-    private final ParametersService parametersService;
-    private final SpreadsheetConfigService spreadsheetConfigService;
-    private final SpreadsheetConfigCollectionService spreadsheetConfigCollectionService;
-    private final WorkspaceService workspaceService;
+    private final DirectoryRestService directoryRestService;
+    private final StudyRestService studyRestService;
+    private final ContingencyListRestService contingencyListRestService;
+    private final NetworkModificationRestService networkModificationRestService;
+    private final FilterRestService filterRestService;
+    private final CaseRestService caseRestService;
+    private final ParametersRestService parametersRestService;
+    private final SpreadsheetConfigRestService spreadsheetConfigRestService;
+    private final SpreadsheetConfigCollectionRestService spreadsheetConfigCollectionRestService;
+    private final WorkspaceRestService workspaceRestService;
     private final UserIdentityService userIdentityService;
     private final NotificationService notificationService;
-    private final MonitorService monitorService;
-    private final DynamicMappingService dynamicMappingService;
+    private final MonitorRestService monitorRestService;
+    private final DynamicMappingRestService dynamicMappingRestService;
     private final ExploreServerExecutionService exploreServerExecutionService;
-
-    private static final Logger LOGGER = LoggerFactory.getLogger(ExploreService.class);
     private final UserAdminService userAdminService;
-    private final SingleLineDiagramService singleLineDiagramService;
+    private final SingleLineDiagramRestService singleLineDiagramRestService;
+
+    private final Map<DirectoryElementType, AbstractElementService> elementServicesByType = new EnumMap<>(DirectoryElementType.class);
 
     public ExploreService(
-        DirectoryService directoryService,
-        StudyService studyService,
-        ContingencyListService contingencyListService,
-        FilterService filterService,
-        NetworkModificationService networkModificationService,
-        CaseService caseService,
-        ParametersService parametersService,
-        UserAdminService userAdminService,
-        SpreadsheetConfigService spreadsheetConfigService,
-        SpreadsheetConfigCollectionService spreadsheetConfigCollectionService,
-        WorkspaceService workspaceService,
-        UserIdentityService userIdentityService,
-        NotificationService notificationService,
-        SingleLineDiagramService singleLineDiagramService,
-        MonitorService monitorService,
-        DynamicMappingService dynamicMappingService,
-        ExploreServerExecutionService exploreServerExecutionService) {
-
-        this.directoryService = directoryService;
-        this.studyService = studyService;
-        this.contingencyListService = contingencyListService;
-        this.filterService = filterService;
-        this.networkModificationService = networkModificationService;
-        this.caseService = caseService;
-        this.parametersService = parametersService;
+            List<AbstractElementService> elementServices,
+            DirectoryRestService directoryRestService,
+            StudyRestService studyRestService,
+            ContingencyListRestService contingencyListRestService,
+            NetworkModificationRestService networkModificationRestService,
+            FilterRestService filterRestService,
+            CaseRestService caseRestService,
+            ParametersRestService parametersRestService,
+            SpreadsheetConfigRestService spreadsheetConfigRestService,
+            UserAdminService userAdminService,
+            SpreadsheetConfigCollectionRestService spreadsheetConfigCollectionRestService,
+            WorkspaceRestService workspaceRestService,
+            DynamicMappingRestService dynamicMappingRestService,
+            UserIdentityService userIdentityService,
+            NotificationService notificationService,
+            MonitorRestService monitorRestService,
+            ExploreServerExecutionService exploreServerExecutionService,
+            SingleLineDiagramRestService singleLineDiagramRestService) {
+        this.directoryRestService = directoryRestService;
+        this.studyRestService = studyRestService;
+        this.contingencyListRestService = contingencyListRestService;
+        this.networkModificationRestService = networkModificationRestService;
+        this.filterRestService = filterRestService;
+        this.caseRestService = caseRestService;
+        this.parametersRestService = parametersRestService;
+        this.spreadsheetConfigRestService = spreadsheetConfigRestService;
         this.userAdminService = userAdminService;
-        this.spreadsheetConfigService = spreadsheetConfigService;
-        this.spreadsheetConfigCollectionService = spreadsheetConfigCollectionService;
-        this.workspaceService = workspaceService;
+        this.spreadsheetConfigCollectionRestService = spreadsheetConfigCollectionRestService;
+        this.workspaceRestService = workspaceRestService;
+        this.dynamicMappingRestService = dynamicMappingRestService;
         this.userIdentityService = userIdentityService;
         this.notificationService = notificationService;
-        this.singleLineDiagramService = singleLineDiagramService;
-        this.monitorService = monitorService;
-        this.dynamicMappingService = dynamicMappingService;
+        this.monitorRestService = monitorRestService;
         this.exploreServerExecutionService = exploreServerExecutionService;
+        this.singleLineDiagramRestService = singleLineDiagramRestService;
+
+        for (AbstractElementService elementService : elementServices) {
+            elementService.getElementTypes().forEach(elementType -> this.elementServicesByType.put(elementType, elementService));
+        }
+    }
+
+    public AbstractElementService getElementService(DirectoryElementType type) {
+        return elementServicesByType.get(type);
+    }
+
+    public AbstractElementService getElementService(String type) {
+        return getElementService(DirectoryElementType.valueOf(type));
+    }
+
+    /**
+     * Deletes an element and all sub-elements if @param id refers to a directory.
+     */
+    public void delete(UUID id) {
+        ElementAttributes element = directoryRestService.getElementInfos(id);
+        if (DIRECTORY.name().equals(element.getType())) {
+            directoryRestService.getDirectoryElements(id, null, true).stream()
+                    .filter(e -> !DIRECTORY.name().equals(e.getType()))
+                    .collect(Collectors.groupingBy(ElementAttributes::getType))
+                    .forEach((type, elems) -> elems.forEach(e -> getElementService(type).delete(e.getElementUuid())));
+        } else {
+            getElementService(element.getType()).delete(id);
+        }
     }
 
     public UUID createStudy(String studyName, CaseInfo caseInfo, String description, UUID parentDirectoryUuid, Map<String, Object> importParams, Boolean duplicateCase) {
-        ElementAttributes elementAttributes = new ElementAttributes(UUID.randomUUID(), studyName, STUDY, 0L, description, CREATING);
+        ElementAttributes elementAttributes = new ElementAttributes(UUID.randomUUID(), studyName, STUDY.name(), 0L, description, CREATING);
 
         String elementName = getElementName(caseInfo.caseUuid());
 
-        studyService.insertStudyWithExistingCaseFile(elementAttributes.getElementUuid(), caseInfo.caseUuid(), caseInfo.caseFormat(), importParams, duplicateCase, elementName);
-        createDirectoryElementOrDeleteElement(elementAttributes, parentDirectoryUuid, studyService::delete);
+        studyRestService.insertStudyWithExistingCaseFile(elementAttributes.getElementUuid(), caseInfo.caseUuid(), caseInfo.caseFormat(), importParams, duplicateCase, elementName);
+        createDirectoryElementOrDeleteElement(elementAttributes, parentDirectoryUuid, getElementService(STUDY)::delete);
         return elementAttributes.getElementUuid();
     }
 
@@ -125,7 +156,7 @@ public class ExploreService {
         // Two scenarios to handle.
         try {
             // Scenario 1: the study is created from an existing case, so the case is available in the directory server.
-            ElementAttributes caseAttributes = directoryService.getElementInfos(elementUuid);
+            ElementAttributes caseAttributes = directoryRestService.getElementInfos(elementUuid);
             elementName = caseAttributes.getElementName();
         } catch (HttpStatusCodeException e) {
             if (e.getStatusCode() != HttpStatus.NOT_FOUND) {
@@ -137,71 +168,99 @@ public class ExploreService {
         return elementName;
     }
 
+    public List<ElementAttributes> getElementsMetadata(List<UUID> ids, List<String> elementTypes, List<String> equipmentTypes) {
+        List<ElementAttributes> elements = directoryRestService.getElementsInfos(ids, elementTypes);
+        List<ElementAttributes> listOfElements = completeElementsAttributes(elements);
+
+        if (!CollectionUtils.isEmpty(equipmentTypes) && !listOfElements.isEmpty()) {
+            listOfElements = listOfElements.stream()
+                    .filter(element -> {
+                        Object equipmentType = element.getSpecificMetadata().get("equipmentType");
+                        if (equipmentType != null) { // could be null for some elements
+                            return equipmentTypes.contains(equipmentType);
+                        }
+                        return true; // keep other elements
+                    })
+                    .collect(Collectors.toList());
+        }
+        return listOfElements;
+    }
+
+    public boolean doesElementNameAlreadyExists(String elementName, UUID parentDirectoryUuid, String elementType, UUID excludedElementUuid) {
+        List<ElementAttributes> elements = getDirectoryElements(parentDirectoryUuid, List.of(elementType), false);
+        if (elements.isEmpty()) {
+            return false;
+        }
+        return elements.stream()
+                .filter(element -> !element.getElementUuid().equals(excludedElementUuid))
+                .anyMatch(element -> elementName.equals(element.getElementName()));
+    }
+
     public UUID duplicateStudy(UUID sourceStudyUuid, UUID targetDirectoryId) {
-        UUID newStudyId = studyService.duplicateStudy(sourceStudyUuid);
-        duplicateDirectoryElementOrDeleteElement(sourceStudyUuid, newStudyId, targetDirectoryId, CREATING, studyService::delete);
+        UUID newStudyId = studyRestService.duplicateStudy(sourceStudyUuid);
+        duplicateDirectoryElementOrDeleteElement(sourceStudyUuid, newStudyId, targetDirectoryId, CREATING, getElementService(STUDY)::delete);
         return newStudyId;
     }
 
     public UUID createCase(String caseName, MultipartFile caseFile, String description, UUID parentDirectoryUuid) {
-        UUID uuid = caseService.importMultipartCase(caseFile);
-        ElementAttributes elementAttributes = new ElementAttributes(uuid, caseName, CASE, 0L, description);
-        createDirectoryElementOrDeleteElement(elementAttributes, parentDirectoryUuid, caseService::delete);
+        UUID uuid = caseRestService.importMultipartCase(caseFile);
+        ElementAttributes elementAttributes = new ElementAttributes(uuid, caseName, CASE.name(), 0L, description);
+        createDirectoryElementOrDeleteElement(elementAttributes, parentDirectoryUuid, getElementService(CASE)::delete);
         return uuid;
     }
 
     public void persistCase(String caseName, UUID caseUuid, String description, UUID parentDirectoryUuid) {
-        caseService.persistCase(caseUuid);
-        ElementAttributes elementAttributes = new ElementAttributes(caseUuid, caseName, CASE, 0L, description);
-        createDirectoryElementOrDeleteElement(elementAttributes, parentDirectoryUuid, caseService::delete);
+        caseRestService.persistCase(caseUuid);
+        ElementAttributes elementAttributes = new ElementAttributes(caseUuid, caseName, CASE.name(), 0L, description);
+        createDirectoryElementOrDeleteElement(elementAttributes, parentDirectoryUuid, getElementService(CASE)::delete);
     }
 
     public UUID duplicateCase(UUID sourceCaseUuid, UUID targetDirectoryId) {
-        UUID newCaseId = caseService.duplicateCase(sourceCaseUuid);
-        duplicateDirectoryElementOrDeleteElement(sourceCaseUuid, newCaseId, targetDirectoryId, caseService::delete);
+        UUID newCaseId = caseRestService.duplicateCase(sourceCaseUuid);
+        duplicateDirectoryElementOrDeleteElement(sourceCaseUuid, newCaseId, targetDirectoryId, getElementService(CASE)::delete);
         return newCaseId;
     }
 
     public UUID duplicateExistingCase(UUID sourceCaseUuid, String caseName, String description, UUID targetDirectoryId) {
-        UUID newCaseUuid = caseService.duplicateCase(sourceCaseUuid);
-        ElementAttributes elementAttributes = new ElementAttributes(newCaseUuid, caseName, CASE, 0L, description);
-        createDirectoryElementOrDeleteElement(elementAttributes, targetDirectoryId, caseService::delete);
+        UUID newCaseUuid = caseRestService.duplicateCase(sourceCaseUuid);
+        ElementAttributes elementAttributes = new ElementAttributes(newCaseUuid, caseName, CASE.name(), 0L, description);
+        createDirectoryElementOrDeleteElement(elementAttributes, targetDirectoryId, getElementService(CASE)::delete);
         return newCaseUuid;
     }
 
     public UUID duplicateContingencyList(UUID contingencyListsId, UUID targetDirectoryId, ContingencyListType contingencyListType) {
         UUID newId = switch (contingencyListType) {
-            case IDENTIFIERS -> contingencyListService.duplicateIdentifierContingencyList(contingencyListsId);
-            case FILTERS -> contingencyListService.duplicateFilterBasedContingencyList(contingencyListsId);
+            case IDENTIFIERS -> contingencyListRestService.duplicateIdentifierContingencyList(contingencyListsId);
+            case FILTERS -> contingencyListRestService.duplicateFilterBasedContingencyList(contingencyListsId);
         };
-        duplicateDirectoryElementOrDeleteElement(contingencyListsId, newId, targetDirectoryId, contingencyListService::delete);
+        duplicateDirectoryElementOrDeleteElement(contingencyListsId, newId, targetDirectoryId, getElementService(CONTINGENCY_LIST)::delete);
         return newId;
     }
 
     public UUID createIdentifierContingencyList(String listName, String content, String description, UUID parentDirectoryUuid) {
-        ElementAttributes elementAttributes = new ElementAttributes(UUID.randomUUID(), listName, CONTINGENCY_LIST, 0L, description);
-        contingencyListService.insertIdentifierContingencyList(elementAttributes.getElementUuid(), content);
-        createDirectoryElementOrDeleteElement(elementAttributes, parentDirectoryUuid, contingencyListService::delete);
+        ElementAttributes elementAttributes = new ElementAttributes(UUID.randomUUID(), listName, CONTINGENCY_LIST.name(), 0L, description);
+        contingencyListRestService.insertIdentifierContingencyList(elementAttributes.getElementUuid(), content);
+        createDirectoryElementOrDeleteElement(elementAttributes, parentDirectoryUuid, getElementService(CONTINGENCY_LIST)::delete);
         return elementAttributes.getElementUuid();
     }
 
     public UUID createFilterBasedContingencyList(String listName, String content, String description, UUID parentDirectoryUuid) {
-        ElementAttributes elementAttributes = new ElementAttributes(UUID.randomUUID(), listName, CONTINGENCY_LIST, 0L, description);
-        contingencyListService.insertFilterBasedContingencyList(elementAttributes.getElementUuid(), content);
-        createDirectoryElementOrDeleteElement(elementAttributes, parentDirectoryUuid, contingencyListService::delete);
+        ElementAttributes elementAttributes = new ElementAttributes(UUID.randomUUID(), listName, CONTINGENCY_LIST.name(), 0L, description);
+        contingencyListRestService.insertFilterBasedContingencyList(elementAttributes.getElementUuid(), content);
+        createDirectoryElementOrDeleteElement(elementAttributes, parentDirectoryUuid, getElementService(CONTINGENCY_LIST)::delete);
         return elementAttributes.getElementUuid();
     }
 
     public UUID createFilter(String filter, String filterName, String description, UUID parentDirectoryUuid) {
-        ElementAttributes elementAttributes = new ElementAttributes(UUID.randomUUID(), filterName, FILTER, 0, description);
-        filterService.insertFilter(filter, elementAttributes.getElementUuid());
-        createDirectoryElementOrDeleteElement(elementAttributes, parentDirectoryUuid, filterService::delete);
+        ElementAttributes elementAttributes = new ElementAttributes(UUID.randomUUID(), filterName, FILTER.name(), 0, description);
+        filterRestService.insertFilter(filter, elementAttributes.getElementUuid());
+        createDirectoryElementOrDeleteElement(elementAttributes, parentDirectoryUuid, getElementService(FILTER)::delete);
         return elementAttributes.getElementUuid();
     }
 
     public UUID duplicateFilter(UUID sourceFilterId, UUID targetDirectoryId) {
-        UUID newFilterId = filterService.duplicateFilter(sourceFilterId);
-        duplicateDirectoryElementOrDeleteElement(sourceFilterId, newFilterId, targetDirectoryId, filterService::delete);
+        UUID newFilterId = filterRestService.duplicateFilter(sourceFilterId);
+        duplicateDirectoryElementOrDeleteElement(sourceFilterId, newFilterId, targetDirectoryId, getElementService(FILTER)::delete);
         return newFilterId;
     }
 
@@ -211,13 +270,13 @@ public class ExploreService {
 
     private void doDeleteElement(UUID id) {
         try {
-            directoryService.updateElementsStatus(List.of(id), DirectoryElementStatus.DELETING);
+            directoryRestService.updateElementsStatus(List.of(id), DirectoryElementStatus.DELETING);
             // FIXME dirty fix to ignore errors and still delete the elements in the directory-server. To delete when handled properly.
-            directoryService.deleteElement(id);
+            delete(id);
         } catch (Exception e) {
             LOGGER.error(e.toString(), e);
         } finally {
-            directoryService.deleteDirectoryElement(id);
+            directoryRestService.deleteDirectoryElement(id);
         }
     }
 
@@ -226,12 +285,12 @@ public class ExploreService {
     }
 
     private void doDeleteElementsFromDirectory(List<UUID> uuids, UUID parentDirectoryUuid) {
-        directoryService.updateElementsStatus(uuids, DirectoryElementStatus.DELETING);
+        directoryRestService.updateElementsStatus(uuids, DirectoryElementStatus.DELETING);
         List<UUID> deletedIds = new ArrayList<>();
         List<UUID> failedIds = new ArrayList<>();
         for (UUID id : uuids) {
             try {
-                directoryService.deleteElement(id);
+                delete(id);
                 deletedIds.add(id);
             } catch (Exception e) {
                 LOGGER.error("Failed to delete element {}", id, e);
@@ -240,55 +299,65 @@ public class ExploreService {
         }
         if (!deletedIds.isEmpty()) {
             try {
-                directoryService.deleteElementsFromDirectory(deletedIds, parentDirectoryUuid);
+                directoryRestService.deleteElementsFromDirectory(deletedIds, parentDirectoryUuid);
             } catch (Exception e) {
                 LOGGER.error("Failed to remove deleted elements {} from directory", deletedIds, e);
                 failedIds.addAll(deletedIds);
             }
         }
         if (!failedIds.isEmpty()) {
-            directoryService.updateElementsStatus(failedIds, DirectoryElementStatus.CREATED);
+            directoryRestService.updateElementsStatus(failedIds, DirectoryElementStatus.CREATED);
         }
     }
 
     public void updateFilter(UUID id, String filter, String name, String description) {
-        filterService.updateFilter(id, filter);
+        filterRestService.updateFilter(id, filter);
 
         ElementAttributes elementAttributes = new ElementAttributes();
         elementAttributes.setDescription(description);
         if (StringUtils.isNotBlank(name)) {
             elementAttributes.setElementName(name);
         }
-        directoryService.updateElement(id, elementAttributes);
+        directoryRestService.updateElement(id, elementAttributes);
     }
 
     public void updateContingencyList(UUID id, String content, String name, String description, ContingencyListType contingencyListType) {
-        contingencyListService.updateContingencyList(id, content, getProperPath(contingencyListType));
+        contingencyListRestService.updateContingencyList(id, content, getProperPath(contingencyListType));
         ElementAttributes elementAttributes = new ElementAttributes();
         elementAttributes.setDescription(description);
         if (StringUtils.isNotBlank(name)) {
             elementAttributes.setElementName(name);
         }
-        directoryService.updateElement(id, elementAttributes);
+        directoryRestService.updateElement(id, elementAttributes);
     }
 
-    public void updateCompositeModification(UUID id, List<UUID> modificationUuids, String name, String description) {
-        networkModificationService.replaceCompositeModification(id, name, modificationUuids);
-        updateElementNameAndDescription(id, name, description);
+    public void replaceCompositeModification(UUID id, List<UUID> modificationUuids, String name, String description) {
+        networkModificationRestService.replaceCompositeModification(id, name, description, modificationUuids);
     }
 
     public void updateCompositeModificationActivation(UUID compositeModificationId, List<UUID> childrenModificationUuids, boolean active) {
-        networkModificationService.updateCompositeModificationActivation(childrenModificationUuids, active);
+        networkModificationRestService.updateCompositeModificationActivation(childrenModificationUuids, active);
         notificationService.emitElementUpdated(compositeModificationId);
     }
 
     public void updateCompositeModificationApplicability(UUID compositeModificationId, List<UUID> childrenModificationUuids, String rootNetworkTag, boolean applicable) {
-        networkModificationService.updateRootNetworkApplicability(childrenModificationUuids, rootNetworkTag, applicable);
+        networkModificationRestService.updateRootNetworkApplicability(childrenModificationUuids, rootNetworkTag, applicable);
+        notificationService.emitElementUpdated(compositeModificationId);
+    }
+
+    public void deleteCompositeModificationRootNetworkTags(UUID compositeModificationId, List<String> rootNetworkTags) {
+        Map<String, Long> studyCountByTag = countStudiesByTagFromSharedComposite(compositeModificationId);
+        List<String> tagsInUse = rootNetworkTags.stream().filter(studyCountByTag::containsKey).toList();
+        if (!tagsInUse.isEmpty()) {
+            throw new ExploreException(ROOT_NETWORK_TAGS_IN_USE, "Root network tags still used by studies: " + tagsInUse,
+                    Map.of("tags", String.join(", ", tagsInUse)));
+        }
+        networkModificationRestService.deleteRootNetworkTags(List.of(compositeModificationId), rootNetworkTags);
         notificationService.emitElementUpdated(compositeModificationId);
     }
 
     public List<Object> getCompositeModificationContent(UUID compositeModificationId) {
-        return networkModificationService.getCompositeModificationContent(compositeModificationId);
+        return networkModificationRestService.getCompositeModificationContent(compositeModificationId);
     }
 
     private void updateElementNameAndDescription(UUID id, String name, String description) {
@@ -298,7 +367,7 @@ public class ExploreService {
         ElementAttributes elementAttributes = new ElementAttributes();
         elementAttributes.setElementName(name);
         elementAttributes.setDescription(description);
-        directoryService.updateElement(id, elementAttributes);
+        directoryRestService.updateElement(id, elementAttributes);
     }
 
     private String getProperPath(ContingencyListType contingencyListType) {
@@ -309,139 +378,164 @@ public class ExploreService {
     }
 
     public UUID createParameters(String parameters, ParametersType parametersType, String parametersName, String description, UUID parentDirectoryUuid) {
-        UUID parametersUuid = parametersService.createParameters(parameters, parametersType);
+        UUID parametersUuid = parametersRestService.createParameters(parameters, parametersType);
         ElementAttributes elementAttributes = new ElementAttributes(parametersUuid, parametersName, parametersType.name(), 0, description);
-        createDirectoryElementOrDeleteElement(elementAttributes, parentDirectoryUuid, parametersService::delete);
+        createDirectoryElementOrDeleteElement(elementAttributes, parentDirectoryUuid, getElementService(parametersType.name())::delete);
         return parametersUuid;
     }
 
     public void updateParameters(UUID id, String parameters, ParametersType parametersType, String name, String description) {
-        parametersService.updateParameters(id, parameters, parametersType);
+        parametersRestService.updateParameters(id, parameters, parametersType);
         updateElementNameAndDescription(id, name, description);
         notificationService.emitElementUpdated(id);
     }
 
     public UUID duplicateParameters(UUID sourceId, UUID targetDirectoryId, ParametersType parametersType) {
-        UUID newParametersUuid = parametersService.duplicateParameters(sourceId, parametersType);
-        duplicateDirectoryElementOrDeleteElement(sourceId, newParametersUuid, targetDirectoryId, parametersService::delete);
+        UUID newParametersUuid = parametersRestService.duplicateParameters(sourceId, parametersType);
+        duplicateDirectoryElementOrDeleteElement(sourceId, newParametersUuid, targetDirectoryId, getElementService(parametersType.name())::delete);
         return newParametersUuid;
     }
 
     public UUID createDiagramConfig(String diagramConfig, String diagramConfigName, String description, UUID parentDirectoryUuid) {
-        UUID diagramConfigUuid = singleLineDiagramService.createDiagramConfig(diagramConfig);
-        ElementAttributes elementAttributes = new ElementAttributes(diagramConfigUuid, diagramConfigName, DIAGRAM_CONFIG, 0, description);
-        createDirectoryElementOrDeleteElement(elementAttributes, parentDirectoryUuid, singleLineDiagramService::delete);
+        UUID diagramConfigUuid = singleLineDiagramRestService.createDiagramConfig(diagramConfig);
+        ElementAttributes elementAttributes = new ElementAttributes(diagramConfigUuid, diagramConfigName, DIAGRAM_CONFIG.name(), 0, description);
+        createDirectoryElementOrDeleteElement(elementAttributes, parentDirectoryUuid, getElementService(DIAGRAM_CONFIG)::delete);
         return diagramConfigUuid;
     }
 
     public UUID duplicateDiagramConfig(UUID sourceId, UUID targetDirectoryId) {
-        UUID newConfigUuid = singleLineDiagramService.duplicateDiagramConfig(sourceId);
-        duplicateDirectoryElementOrDeleteElement(sourceId, newConfigUuid, targetDirectoryId, singleLineDiagramService::delete);
+        UUID newConfigUuid = singleLineDiagramRestService.duplicateDiagramConfig(sourceId);
+        duplicateDirectoryElementOrDeleteElement(sourceId, newConfigUuid, targetDirectoryId, getElementService(DIAGRAM_CONFIG)::delete);
         return newConfigUuid;
     }
 
     public void updateDiagramConfig(UUID id, String diagramConfig, String name, String description) {
-        singleLineDiagramService.updateDiagramConfig(id, diagramConfig);
+        singleLineDiagramRestService.updateDiagramConfig(id, diagramConfig);
         updateElementNameAndDescription(id, name, description);
         notificationService.emitElementUpdated(id);
     }
 
     public UUID createSpreadsheetConfig(String spreadsheetConfigDto, String configName, String description, UUID parentDirectoryUuid) {
-        UUID spreadsheetConfigUuid = spreadsheetConfigService.createSpreadsheetConfig(spreadsheetConfigDto);
-        ElementAttributes elementAttributes = new ElementAttributes(spreadsheetConfigUuid, configName, SPREADSHEET_CONFIG, 0, description);
-        createDirectoryElementOrDeleteElement(elementAttributes, parentDirectoryUuid, spreadsheetConfigService::delete);
+        UUID spreadsheetConfigUuid = spreadsheetConfigRestService.createSpreadsheetConfig(spreadsheetConfigDto);
+        ElementAttributes elementAttributes = new ElementAttributes(spreadsheetConfigUuid, configName, SPREADSHEET_CONFIG.name(), 0, description);
+        createDirectoryElementOrDeleteElement(elementAttributes, parentDirectoryUuid, getElementService(SPREADSHEET_CONFIG)::delete);
         return spreadsheetConfigUuid;
     }
 
     public UUID createSpreadsheetConfigCollection(String spreadsheetConfigCollectionDto, String collectionName, String description, UUID parentDirectoryUuid) {
-        UUID spreadsheetConfigUuid = spreadsheetConfigCollectionService.createSpreadsheetConfigCollection(spreadsheetConfigCollectionDto);
+        UUID spreadsheetConfigUuid = spreadsheetConfigCollectionRestService.createSpreadsheetConfigCollection(spreadsheetConfigCollectionDto);
         createSpreadsheetConfigCollectionElement(spreadsheetConfigUuid, collectionName, description, parentDirectoryUuid);
         return spreadsheetConfigUuid;
     }
 
     public UUID createSpreadsheetConfigCollectionFromConfigIds(List<UUID> configIds, String collectionName, String description, UUID parentDirectoryUuid) {
-        UUID spreadsheetConfigUuid = spreadsheetConfigCollectionService.createSpreadsheetConfigCollectionFromConfigIds(configIds);
+        UUID spreadsheetConfigUuid = spreadsheetConfigCollectionRestService.createSpreadsheetConfigCollectionFromConfigIds(configIds);
         createSpreadsheetConfigCollectionElement(spreadsheetConfigUuid, collectionName, description, parentDirectoryUuid);
         return spreadsheetConfigUuid;
     }
 
     private void createSpreadsheetConfigCollectionElement(UUID spreadsheetConfigUuid, String collectionName, String description, UUID parentDirectoryUuid) {
-        ElementAttributes elementAttributes = new ElementAttributes(spreadsheetConfigUuid, collectionName, SPREADSHEET_CONFIG_COLLECTION, 0, description);
-        createDirectoryElementOrDeleteElement(elementAttributes, parentDirectoryUuid, spreadsheetConfigCollectionService::delete);
+        ElementAttributes elementAttributes = new ElementAttributes(spreadsheetConfigUuid, collectionName, SPREADSHEET_CONFIG_COLLECTION.name(), 0, description);
+        createDirectoryElementOrDeleteElement(elementAttributes, parentDirectoryUuid, getElementService(SPREADSHEET_CONFIG_COLLECTION)::delete);
     }
 
     public void updateSpreadsheetConfig(UUID id, String spreadsheetConfigDto, String name, String description) {
-        spreadsheetConfigService.updateSpreadsheetConfig(id, spreadsheetConfigDto);
+        spreadsheetConfigRestService.updateSpreadsheetConfig(id, spreadsheetConfigDto);
         updateElementNameAndDescription(id, name, description);
         notificationService.emitElementUpdated(id);
     }
 
     public void updateSpreadsheetConfigCollection(UUID id, String spreadsheetConfigCollectionDto, String name, String description) {
-        spreadsheetConfigCollectionService.updateSpreadsheetConfigCollection(id, spreadsheetConfigCollectionDto);
+        spreadsheetConfigCollectionRestService.updateSpreadsheetConfigCollection(id, spreadsheetConfigCollectionDto);
         updateElementNameAndDescription(id, name, description);
         notificationService.emitElementUpdated(id);
     }
 
     public void replaceAllSpreadsheetConfigsInCollection(UUID id, List<UUID> configIds, String name, String description) {
-        spreadsheetConfigCollectionService.replaceAllSpreadsheetConfigsInCollection(id, configIds);
+        spreadsheetConfigCollectionRestService.replaceAllSpreadsheetConfigsInCollection(id, configIds);
         updateElementNameAndDescription(id, name, description);
         notificationService.emitElementUpdated(id);
     }
 
     public UUID duplicateSpreadsheetConfig(UUID sourceId, UUID targetDirectoryId) {
-        UUID newSpreadsheetConfigUuid = spreadsheetConfigService.duplicateSpreadsheetConfig(sourceId);
-        duplicateDirectoryElementOrDeleteElement(sourceId, newSpreadsheetConfigUuid, targetDirectoryId, spreadsheetConfigService::delete);
+        UUID newSpreadsheetConfigUuid = spreadsheetConfigRestService.duplicateSpreadsheetConfig(sourceId);
+        duplicateDirectoryElementOrDeleteElement(sourceId, newSpreadsheetConfigUuid, targetDirectoryId, getElementService(SPREADSHEET_CONFIG)::delete);
         return newSpreadsheetConfigUuid;
     }
 
     public UUID duplicateSpreadsheetConfigCollection(UUID sourceId, UUID targetDirectoryId) {
-        UUID newSpreadsheetConfigUuid = spreadsheetConfigCollectionService.duplicateSpreadsheetConfigCollection(sourceId);
-        duplicateDirectoryElementOrDeleteElement(sourceId, newSpreadsheetConfigUuid, targetDirectoryId, spreadsheetConfigCollectionService::delete);
+        UUID newSpreadsheetConfigUuid = spreadsheetConfigCollectionRestService.duplicateSpreadsheetConfigCollection(sourceId);
+        duplicateDirectoryElementOrDeleteElement(sourceId, newSpreadsheetConfigUuid, targetDirectoryId, getElementService(SPREADSHEET_CONFIG_COLLECTION)::delete);
         return newSpreadsheetConfigUuid;
     }
 
     public UUID createWorkspace(UUID workspaceId, String workspaceName, String description, UUID parentDirectoryUuid) {
-        UUID newWorkspaceId = workspaceService.duplicateWorkspace(workspaceId);
-        ElementAttributes elementAttributes = new ElementAttributes(newWorkspaceId, workspaceName, WORKSPACE, 0, description);
-        createDirectoryElementOrDeleteElement(elementAttributes, parentDirectoryUuid, workspaceService::delete);
+        UUID newWorkspaceId = workspaceRestService.duplicateWorkspace(workspaceId);
+        ElementAttributes elementAttributes = new ElementAttributes(newWorkspaceId, workspaceName, WORKSPACE.name(), 0, description);
+        createDirectoryElementOrDeleteElement(elementAttributes, parentDirectoryUuid, getElementService(WORKSPACE)::delete);
         return newWorkspaceId;
     }
 
     public void replaceWorkspace(UUID id, UUID workspaceId, String name, String description) {
-        workspaceService.replaceWorkspace(id, workspaceId);
+        workspaceRestService.replaceWorkspace(id, workspaceId);
         updateElementNameAndDescription(id, name, description);
         notificationService.emitElementUpdated(id);
     }
 
     public UUID duplicateWorkspace(UUID sourceId, UUID targetDirectoryId) {
-        UUID newWorkspaceId = workspaceService.duplicateWorkspace(sourceId);
-        duplicateDirectoryElementOrDeleteElement(sourceId, newWorkspaceId, targetDirectoryId, workspaceService::delete);
+        UUID newWorkspaceId = workspaceRestService.duplicateWorkspace(sourceId);
+        duplicateDirectoryElementOrDeleteElement(sourceId, newWorkspaceId, targetDirectoryId, getElementService(WORKSPACE)::delete);
         return newWorkspaceId;
     }
 
     public UUID createCompositeModification(List<UUID> modificationUuids, String name,
                                             String description, UUID parentDirectoryUuid, List<String> rootNetworkTags) {
-
-        // create composite modifications
-        UUID modificationsUuid = networkModificationService.createCompositeModification(modificationUuids, name, rootNetworkTags);
-        ElementAttributes elementAttributes = new ElementAttributes(modificationsUuid, name, MODIFICATION, 0L, description);
-        createDirectoryElementWithNewNameOrDeleteElement(elementAttributes, parentDirectoryUuid, networkModificationService::delete);
+        String finalName = getNameCandidate(parentDirectoryUuid, name, MODIFICATION);
+        UUID modificationsUuid = networkModificationRestService.createCompositeModification(modificationUuids, finalName, rootNetworkTags, description);
+        // element names and descriptions should always be null for the modifications because theirs are stored in network modification server
+        ElementAttributes elementAttributes = new ElementAttributes(modificationsUuid, null, MODIFICATION.name(), 0L, null);
+        createDirectoryElementOrDeleteElement(elementAttributes, parentDirectoryUuid, getElementService(MODIFICATION)::delete);
         return modificationsUuid;
     }
 
-    public UUID duplicateCompositeModification(UUID sourceId, UUID parentDirectoryUuid) {
-        // create duplicated modification
-        Map<UUID, UUID> newModificationsUuids = networkModificationService.duplicateCompositeModifications(List.of(sourceId));
-        UUID newNetworkModification = newModificationsUuids.get(sourceId);
+    public UUID duplicateCompositeModification(UUID sourceId, UUID targetDirectoryId) {
+        UUID parentDirectoryUuid = targetDirectoryId != null ? targetDirectoryId : directoryRestService.getParentDirectoryUuid(sourceId);
+        // the real name and description of a composite modification are stored in the network modification server
+        String sourceName = getElementService(MODIFICATION).getNames(List.of(sourceId)).get(sourceId);
+        if (sourceName == null) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Composite modification " + sourceId + " not found");
+        }
+        String finalName = getNameCandidate(parentDirectoryUuid, sourceName, MODIFICATION);
+
+        // the duplicated composite is created directly with its final name
+        UUID newNetworkModification = networkModificationRestService.duplicateCompositeModifications(Map.of(sourceId, finalName)).get(sourceId);
+        ElementAttributes elementAttributes = new ElementAttributes(newNetworkModification, null, MODIFICATION.name(), 0L, null);
         // create corresponding directory element
-        duplicateDirectoryElementOrDeleteElement(sourceId, newNetworkModification, parentDirectoryUuid, networkModificationService::delete);
+        createDirectoryElementOrDeleteElement(elementAttributes, parentDirectoryUuid, getElementService(MODIFICATION)::delete);
         return newNetworkModification;
+    }
+
+    // checks if this is possible to name an element of this type in this folder
+    // if it is not, return a close candidate name that is acceptable
+    public String getNameCandidate(UUID parentDirectoryUuid, String name, DirectoryElementType type) {
+        String finalName = name;
+        List<String> usedNames = getDirectoryElements(parentDirectoryUuid, List.of(type.name()), false).stream()
+                .map(ElementAttributes::getElementName)
+                .toList();
+
+        int n = 1;
+        while (usedNames.contains(finalName)) {
+            finalName = name + '(' + n + ')';
+            n++;
+        }
+
+        return finalName;
     }
 
     public void assertCanCreateCase() {
         Integer userMaxAllowedStudiesAndCases = userAdminService.getUserMaxAllowedCases();
         if (userMaxAllowedStudiesAndCases != null) {
-            int userCasesCount = directoryService.getUserCasesCount();
+            int userCasesCount = directoryRestService.getUserCasesCount();
             if (userCasesCount >= userMaxAllowedStudiesAndCases) {
                 throw new ExploreException(EXPLORE_MAX_ELEMENTS_EXCEEDED, "max allowed cases reached", Map.of("limit", userMaxAllowedStudiesAndCases));
             }
@@ -460,48 +554,61 @@ public class ExploreService {
         }
     }
 
-    public void updateElement(UUID id, ElementAttributes updatedElementAttributes) {
-        // TODO set type in updatedElementAttributes from front to avoid a read DB
-        ElementAttributes elementsInfos = directoryService.getElementInfos(id);
-        switch (elementsInfos.getType()) {
-            case STUDY -> updateStudy(id, updatedElementAttributes);
-            case MODIFICATION -> updateNetworkModification(id, updatedElementAttributes);
-            default -> directoryService.updateElement(id, updatedElementAttributes);
-        }
-    }
-
-    private void updateStudy(UUID id, ElementAttributes updatedElementAttributes) {
-        directoryService.updateElement(id, updatedElementAttributes);
-        studyService.notifyStudyUpdate(id);
-    }
-
-    private void updateNetworkModification(UUID modificationToNotifyId, ElementAttributes updatedModificationAttributes) {
-        // modificationToNotifyId can be the id of the shared parent modification
-        // updatedModificationAttributes.getElementUuid() is the real id of the network modification to update
-        networkModificationService.updateModificationNameAndDescription(
-                updatedModificationAttributes.getElementUuid(), updatedModificationAttributes.getElementName(), updatedModificationAttributes.getDescription());
-        String userId = SecurityContextHolder.getContext().getAuthentication().getName();
-        notificationService.emitElementMetadataUpdated(modificationToNotifyId, userId);
+    public void updateElement(UUID id, ElementAttributes updatedElementAttributes, String elementType) {
+        String finalElementType = elementType == null ? directoryRestService.getElementInfos(id).getType() : elementType;
+        getElementService(finalElementType).updateElement(id, updatedElementAttributes);
     }
 
     private void notifyElementMoved(ElementAttributes element) {
         // send notification if the study name was updated
-        if (STUDY.equals(element.getType())) {
-            studyService.notifyStudyUpdate(element.getElementUuid());
+        if (STUDY.name().equals(element.getType())) {
+            studyRestService.notifyStudyUpdate(element.getElementUuid());
         }
     }
 
     public void moveElementsDirectory(List<UUID> elementsUuids, UUID targetDirectoryUuid) {
-        directoryService.moveElementsDirectory(elementsUuids, targetDirectoryUuid);
-        List<ElementAttributes> elementsAttributes = directoryService.getElementsInfos(elementsUuids, null);
-        elementsAttributes.forEach(this::notifyElementMoved);
+        // checks name unicity by element type before moving the elements
+        Map<String, List<UUID>> idsByType = directoryRestService.getIdsByElementType(elementsUuids);
+        Set<UUID> movedUuids = new HashSet<>(elementsUuids);
 
+        idsByType.forEach((type, ids) -> {
+            Set<String> usedNames = getDirectoryElements(targetDirectoryUuid, List.of(type), false).stream()
+                    // the moved elements may already be in the target directory
+                    .filter(element -> !movedUuids.contains(element.getElementUuid()))
+                    .map(ElementAttributes::getElementName)
+                    .collect(Collectors.toCollection(HashSet::new));
+
+            getElementService(type).getNames(ids).values().forEach(name -> {
+                if (!usedNames.add(name)) {
+                    throw new ExploreException(DIRECTORY_ELEMENT_NAME_CONFLICT,
+                            String.format("Element with the same type and name '%s' already exists in the directory !", name),
+                            Map.of("elementName", name));
+                }
+            });
+        });
+
+        directoryRestService.moveElementsDirectory(elementsUuids, targetDirectoryUuid);
+        List<ElementAttributes> elementsAttributes = directoryRestService.getElementsInfos(elementsUuids, null);
+        elementsAttributes.forEach(this::notifyElementMoved);
+    }
+
+    public Map<UUID, String> getElementsNames(List<UUID> ids, String type) {
+        if (type != null) {
+            return getElementService(type).getNames(ids);
+        } else {
+            // if the user didn't specify a type, then the types of each elements have to be determined
+            Map<String, List<UUID>> idsByType = directoryRestService.getIdsByElementType(ids);
+            Map<UUID, String> names = new HashMap<>();
+            idsByType.forEach((elementType, elementIds) ->
+                    names.putAll(getElementService(elementType).getNames(elementIds)));
+            return names;
+        }
     }
 
     public String getUsersIdentities(List<UUID> elementsUuids) {
         // this returns names for owner and lastmodifiedby,
         // if we need it in the future, we can do separate requests.
-        List<String> subs = directoryService.getElementsInfos(elementsUuids, null).stream()
+        List<String> subs = directoryRestService.getElementsInfos(elementsUuids, null).stream()
                 .flatMap(x -> Stream.of(x.getOwner(), x.getLastModifiedBy())).distinct().filter(Objects::nonNull).toList();
         return userIdentityService.getUsersIdentities(subs);
     }
@@ -517,23 +624,24 @@ public class ExploreService {
         }
 
         // a node can be referenced several times, and several nodes often belong to the same study: query each only once
-        Map<UUID, NodeInfos> nodeInfosByUuid = studyService.getNodesInfos(referencedNodeUuids.stream().distinct().toList())
+        Map<UUID, NodeInfos> nodeInfosByUuid = studyRestService.getNodesInfos(referencedNodeUuids.stream().distinct().toList())
                 .stream().collect(Collectors.toMap(NodeInfos::nodeUuid, Function.identity()));
         List<UUID> studyUuids = nodeInfosByUuid.values().stream().map(NodeInfos::studyUuid).distinct().toList();
         if (studyUuids.isEmpty()) {
             return List.of();
         }
 
-        Map<UUID, ElementAttributes> studyByUuid = directoryService.getElementsInfos(studyUuids, null, false)
+        Map<UUID, ElementAttributes> studyByUuid = directoryRestService.getElementsInfos(studyUuids, null, false)
                 .stream().collect(Collectors.toMap(ElementAttributes::getElementUuid, Function.identity()));
-        Map<UUID, List<String>> parentDirectoryNamesByStudyUuid = getParentDirectoryNames(studyByUuid.keySet());
+        Map<UUID, List<ReferencingElementInfos.PathElement>> parentDirectoriesByStudyUuid = getParentDirectories(studyByUuid.keySet());
+        Map<UUID, List<String>> rootNetworkTagsByStudyUuid = studyRestService.getRootNetworkTags(List.copyOf(studyByUuid.keySet()));
         Map<String, UsersIdentities.UserIdentity> identityBySub = getIdentityBySub(studyByUuid.values());
 
         return referencedNodeUuids.stream()
                 .map(nodeInfosByUuid::get)
                 .filter(Objects::nonNull)
                 .map(nodeInfos -> toReferencingElementInfos(nodeInfos, studyByUuid.get(nodeInfos.studyUuid()),
-                        parentDirectoryNamesByStudyUuid, identityBySub))
+                        parentDirectoriesByStudyUuid, rootNetworkTagsByStudyUuid, identityBySub))
                 .filter(Objects::nonNull)
                 .toList();
     }
@@ -546,7 +654,7 @@ public class ExploreService {
         if (referencedNodeUuids.isEmpty()) {
             return Map.of();
         }
-        List<UUID> studyUuids = studyService.getNodesInfos(referencedNodeUuids).stream()
+        List<UUID> studyUuids = studyRestService.getNodesInfos(referencedNodeUuids).stream()
                 .map(NodeInfos::studyUuid)
                 .distinct()
                 .toList();
@@ -554,7 +662,7 @@ public class ExploreService {
             return Map.of();
         }
         // a study counts once for each of its tags
-        return studyService.getRootNetworkTags(studyUuids).values().stream()
+        return studyRestService.getRootNetworkTags(studyUuids).values().stream()
                 .flatMap(tags -> tags.stream().distinct())
                 .collect(Collectors.groupingBy(Function.identity(), Collectors.counting()));
     }
@@ -564,7 +672,7 @@ public class ExploreService {
      */
     private List<UUID> getReferencedNodeUuids(UUID elementUuid) {
         // for now only references resolving to a study node: STUDY_NODE and STUDY_NODE_NETWORK_MODIFICATION
-        return directoryService.getElementInfos(elementUuid).getReferences().stream()
+        return directoryRestService.getElementInfos(elementUuid).getReferences().stream()
                 .map(ExploreService::getReferencedNodeUuid)
                 .filter(Objects::nonNull)
                 .toList();
@@ -579,31 +687,34 @@ public class ExploreService {
     }
 
     private ReferencingElementInfos toReferencingElementInfos(NodeInfos nodeInfos, ElementAttributes study,
-                                                    Map<UUID, List<String>> parentDirectoryNamesByStudyUuid,
+                                                    Map<UUID, List<ReferencingElementInfos.PathElement>> parentDirectoriesByStudyUuid,
+                                                    Map<UUID, List<String>> rootNetworkTagsByStudyUuid,
                                                     Map<String, UsersIdentities.UserIdentity> identityBySub) {
         if (study == null) {
             // the user cannot read this study, or it no longer exists
             return null;
         }
         return ReferencingElementInfos.builder()
+                .elementUuid(study.getElementUuid())
                 .elementName(study.getElementName())
                 .type(study.getType())
-                .path(parentDirectoryNamesByStudyUuid.getOrDefault(study.getElementUuid(), List.of()))
+                .path(parentDirectoriesByStudyUuid.getOrDefault(study.getElementUuid(), List.of()))
                 .node(nodeInfos.nodeName())
+                .rootNetworkTags(rootNetworkTagsByStudyUuid.getOrDefault(study.getElementUuid(), List.of()))
                 .ownerLabel(UsersIdentities.toLabel(study.getOwner(), identityBySub))
                 .lastModificationDate(study.getLastModificationDate())
                 .lastModifiedByLabel(UsersIdentities.toLabel(study.getLastModifiedBy(), identityBySub))
                 .build();
     }
 
-    private Map<UUID, List<String>> getParentDirectoryNames(Collection<UUID> elementUuids) {
-        return directoryService.getElementsPaths(List.copyOf(elementUuids)).entrySet().stream()
+    private Map<UUID, List<ReferencingElementInfos.PathElement>> getParentDirectories(Collection<UUID> elementUuids) {
+        return directoryRestService.getElementsPaths(List.copyOf(elementUuids)).entrySet().stream()
                 .collect(Collectors.toMap(Map.Entry::getKey, entry -> {
                     // a path ends with the element itself
                     List<ElementAttributes> elementPath = entry.getValue();
                     return elementPath.stream()
                             .limit(Math.max(0, elementPath.size() - 1L))
-                            .map(ElementAttributes::getElementName)
+                            .map(directory -> new ReferencingElementInfos.PathElement(directory.getElementUuid(), directory.getElementName()))
                             .toList();
                 }));
     }
@@ -618,53 +729,53 @@ public class ExploreService {
     }
 
     public UUID createProcessConfig(String name, String processConfig, String description, UUID parentDirectoryUuid) {
-        UUID processConfigUuid = monitorService.createProcessConfig(processConfig);
-        ElementAttributes elementAttributes = new ElementAttributes(processConfigUuid, name, PROCESS_CONFIG, 0L, description);
-        createDirectoryElementWithNewNameOrDeleteElement(elementAttributes, parentDirectoryUuid, monitorService::delete);
+        UUID processConfigUuid = monitorRestService.createProcessConfig(processConfig);
+        ElementAttributes elementAttributes = new ElementAttributes(processConfigUuid, name, PROCESS_CONFIG.name(), 0L, description);
+        createDirectoryElementWithNewNameOrDeleteElement(elementAttributes, parentDirectoryUuid, getElementService(PROCESS_CONFIG)::delete);
         return processConfigUuid;
     }
 
     public String getProcessConfig(UUID uuid) {
-        return monitorService.getProcessConfig(uuid);
+        return monitorRestService.getProcessConfig(uuid);
     }
 
     public void updateProcessConfig(UUID uuid, String name, String processConfig, String description) {
-        monitorService.updateProcessConfig(uuid, processConfig);
+        monitorRestService.updateProcessConfig(uuid, processConfig);
         updateElementNameAndDescription(uuid, name, description);
         notificationService.emitElementUpdated(uuid);
     }
 
     public UUID duplicateProcessConfig(UUID sourceProcessConfigUuid, UUID targetDirectoryId) {
-        UUID newProcessConfigUuid = monitorService.duplicateProcessConfig(sourceProcessConfigUuid);
-        duplicateDirectoryElementOrDeleteElement(sourceProcessConfigUuid, newProcessConfigUuid, targetDirectoryId, monitorService::delete);
+        UUID newProcessConfigUuid = monitorRestService.duplicateProcessConfig(sourceProcessConfigUuid);
+        duplicateDirectoryElementOrDeleteElement(sourceProcessConfigUuid, newProcessConfigUuid, targetDirectoryId, getElementService(PROCESS_CONFIG)::delete);
         return newProcessConfigUuid;
     }
 
     public UUID createDynamicMapping(String name, String dynamicMapping, String description, UUID parentDirectoryUuid) {
-        UUID dynamicMappingUuid = dynamicMappingService.createMapping(dynamicMapping);
-        ElementAttributes elementAttributes = new ElementAttributes(dynamicMappingUuid, name, DYNAMIC_MAPPING, 0L, description);
-        createDirectoryElementWithNewNameOrDeleteElement(elementAttributes, parentDirectoryUuid, dynamicMappingService::delete);
+        UUID dynamicMappingUuid = dynamicMappingRestService.createMapping(dynamicMapping);
+        ElementAttributes elementAttributes = new ElementAttributes(dynamicMappingUuid, name, DYNAMIC_MAPPING.name(), 0L, description);
+        createDirectoryElementWithNewNameOrDeleteElement(elementAttributes, parentDirectoryUuid, getElementService(DYNAMIC_MAPPING)::delete);
         return dynamicMappingUuid;
     }
 
     public void updateDynamicMapping(UUID uuid, String name, String dynamicMapping, String description) {
-        dynamicMappingService.updateMapping(uuid, dynamicMapping);
+        dynamicMappingRestService.updateMapping(uuid, dynamicMapping);
         updateElementNameAndDescription(uuid, name, description);
         notificationService.emitElementUpdated(uuid);
     }
 
     public UUID duplicateDynamicMapping(UUID sourceDynamicMappingUuid, UUID targetDirectoryId) {
-        UUID newDynamicMappingUuid = dynamicMappingService.duplicateMapping(sourceDynamicMappingUuid);
-        duplicateDirectoryElementOrDeleteElement(sourceDynamicMappingUuid, newDynamicMappingUuid, targetDirectoryId, dynamicMappingService::delete);
+        UUID newDynamicMappingUuid = dynamicMappingRestService.duplicateMapping(sourceDynamicMappingUuid);
+        duplicateDirectoryElementOrDeleteElement(sourceDynamicMappingUuid, newDynamicMappingUuid, targetDirectoryId, getElementService(DYNAMIC_MAPPING)::delete);
         return newDynamicMappingUuid;
     }
 
     void createDirectoryElementOrDeleteElement(ElementAttributes elementAttributes, UUID parentDirectoryUuid, Consumer<UUID> rollback) {
-        executeWithRollback(() -> directoryService.createElement(elementAttributes, parentDirectoryUuid), elementAttributes.getElementUuid(), rollback);
+        executeWithRollback(() -> directoryRestService.createElement(elementAttributes, parentDirectoryUuid), elementAttributes.getElementUuid(), rollback);
     }
 
     void createDirectoryElementWithNewNameOrDeleteElement(ElementAttributes elementAttributes, UUID parentDirectoryUuid, Consumer<UUID> rollback) {
-        executeWithRollback(() -> directoryService.createElementWithNewName(elementAttributes, parentDirectoryUuid, true), elementAttributes.getElementUuid(), rollback);
+        executeWithRollback(() -> directoryRestService.createElementWithNewName(elementAttributes, parentDirectoryUuid, true), elementAttributes.getElementUuid(), rollback);
     }
 
     private void executeWithRollback(Runnable directoryAction, UUID elementId, Consumer<UUID> rollback) {
@@ -686,25 +797,20 @@ public class ExploreService {
 
     private void duplicateDirectoryElementOrDeleteElement(UUID elementToDuplicate, UUID elementDuplicated, UUID targetDirectoryId,
                                                           DirectoryElementStatus elementStatus, Consumer<UUID> rollback) {
-        executeWithRollback(() -> directoryService.duplicateElement(elementToDuplicate, elementDuplicated, targetDirectoryId, elementStatus), elementDuplicated, rollback);
+        executeWithRollback(() -> directoryRestService.duplicateElement(elementToDuplicate, elementDuplicated, targetDirectoryId, elementStatus), elementDuplicated, rollback);
     }
 
+    /**
+     * returns the directory elements from directory service but possibly overriden with some specific data hold by the objects that override basic elements data
+     */
     public List<ElementAttributes> getDirectoryElements(UUID directoryUuid, List<String> types, Boolean recursive) {
-        List<ElementAttributes> elements = directoryService.getDirectoryElements(directoryUuid, types, recursive);
-        List<ElementAttributes> modifications = elements.stream()
-                .filter(element -> MODIFICATION.equals(element.getType()))
-                .toList();
-
-        if (modifications.isEmpty()) {
-            return elements;
-        }
-
-        List<ElementAttributes> directoryElements = elements.stream()
-                .filter(element -> !MODIFICATION.equals(element.getType()))
-                .collect(Collectors.toCollection(ArrayList::new));
-
-        directoryElements.addAll(networkModificationService.completeElementAttribute(modifications));
-        return elements;
+        return directoryRestService.getDirectoryElements(directoryUuid, types, recursive)
+                .stream()
+                .collect(Collectors.groupingBy(ElementAttributes::getType))
+                .entrySet().stream()
+                .map(entry -> getElementService(entry.getKey()).overrideElementsAttributes(entry.getValue()))
+                .flatMap(List::stream)
+                .collect(Collectors.toList());
     }
 
     public void shareNetworkModification(UUID studyUuid,
@@ -713,12 +819,26 @@ public class ExploreService {
                                          String name,
                                          String description,
                                          UUID parentDirectoryUuid) {
-        directoryService.checkPermission(List.of(), parentDirectoryUuid, PermissionType.WRITE, false);
-        if (directoryService.isElementNameAlreadyExists(name, parentDirectoryUuid, MODIFICATION, modificationUuid)) {
+        directoryRestService.checkPermission(List.of(), parentDirectoryUuid, PermissionType.WRITE, false);
+        if (doesElementNameAlreadyExists(name, parentDirectoryUuid, MODIFICATION.name(), modificationUuid)) {
             throw new ExploreException(ELEMENT_ALREADY_EXISTS,
                     "A composite modification named '" + name + "' already exists in directory", Map.of("elementName", name));
         }
         String userId = SecurityContextHolder.getContext().getAuthentication().getName();
-        studyService.shareModification(studyUuid, nodeUuid, modificationUuid, name, description, parentDirectoryUuid, userId);
+        studyRestService.shareModification(studyUuid, nodeUuid, modificationUuid, name, description, parentDirectoryUuid, userId);
+    }
+
+    public List<ElementAttributes> completeElementsAttributes(List<ElementAttributes> elements) {
+        return elements.stream()
+                .collect(Collectors.groupingBy(ElementAttributes::getType))
+                .entrySet().stream()
+                .flatMap(entry -> getElementService(entry.getKey()).completeElementsAttributes(entry.getValue()).stream())
+                .collect(Collectors.toList());
+    }
+
+    public void unloadStudy(UUID studyUuid) {
+        directoryRestService.updateElementsStatus(List.of(studyUuid), DirectoryElementStatus.UNLOADING);
+        studyRestService.unloadStudy(studyUuid);
+        directoryRestService.updateElementsStatus(List.of(studyUuid), DirectoryElementStatus.UNLOADED);
     }
 }

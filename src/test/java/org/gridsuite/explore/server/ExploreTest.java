@@ -20,7 +20,16 @@ import okhttp3.Headers;
 import okhttp3.HttpUrl;
 import okio.ByteString;
 import org.gridsuite.explore.server.dto.*;
-import org.gridsuite.explore.server.services.*;
+import org.gridsuite.explore.server.services.ExploreService;
+import org.gridsuite.explore.server.services.RemoteServicesProperties;
+import org.gridsuite.explore.server.services.UserAdminService;
+import org.gridsuite.explore.server.services.cases.CaseRestService;
+import org.gridsuite.explore.server.services.contingency.ContingencyListRestService;
+import org.gridsuite.explore.server.services.directory.DirectoryRestService;
+import org.gridsuite.explore.server.services.filter.FilterRestService;
+import org.gridsuite.explore.server.services.modification.NetworkModificationRestService;
+import org.gridsuite.explore.server.services.monitor.MonitorRestService;
+import org.gridsuite.explore.server.services.study.StudyRestService;
 import org.gridsuite.explore.server.utils.ContingencyListType;
 import org.gridsuite.explore.server.utils.ParametersType;
 import org.gridsuite.explore.server.utils.TestUtils;
@@ -30,8 +39,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInfo;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.http.client.autoconfigure.reactive.ClientHttpConnectorBuilderCustomizer;
-import org.springframework.boot.http.client.reactive.ReactorClientHttpConnectorBuilder;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.cloud.stream.binder.test.OutputDestination;
@@ -46,6 +53,7 @@ import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.util.ResourceUtils;
 
 import java.io.FileInputStream;
@@ -61,8 +69,8 @@ import java.util.stream.Collectors;
 
 import static com.github.tomakehurst.wiremock.core.WireMockConfiguration.wireMockConfig;
 import static org.gridsuite.explore.server.ExploreConstants.HEADER_USER_ID;
+import static org.gridsuite.explore.server.dto.DirectoryElementType.MODIFICATION;
 import static org.gridsuite.explore.server.error.ExploreBusinessErrorCode.EXPLORE_MAX_ELEMENTS_EXCEEDED;
-import static org.gridsuite.explore.server.services.ExploreService.MODIFICATION;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 import static org.springframework.http.MediaType.APPLICATION_JSON;
@@ -124,7 +132,6 @@ class ExploreTest {
     private static final String USER_UNEXPECTED_ERROR = "unexpectedErrorUser";
     private static final String FILTER_CONTINGENCY_LIST = "filterContingencyList";
     private static final String FILTER_CONTINGENCY_LIST_2 = "filterContingencyList2";
-    private static final String FILTER = "FILTER";
     private final Map<String, Object> specificMetadata = Map.of("equipmentType", "GENERATOR", "id", FILTER_UUID);
     private final Map<String, Object> specificMetadata2 = Map.of("equipmentType", "LINE", "id", FILTER_UUID_2);
     private final Map<String, Object> caseSpecificMetadata = Map.of("uuid", CASE_UUID, "name", TEST_FILE, "format", "XIIDM");
@@ -167,19 +174,21 @@ class ExploreTest {
     @Autowired
     private MockMvc mockMvc;
     @MockitoSpyBean
-    private DirectoryService directoryService;
+    private DirectoryRestService directoryRestService;
+    @MockitoSpyBean
+    private ExploreService exploreService;
     @Autowired
-    private ContingencyListService contingencyListService;
+    private ContingencyListRestService contingencyListRestService;
     @Autowired
-    private FilterService filterService;
+    private FilterRestService filterRestService;
     @Autowired
-    private StudyService studyService;
+    private StudyRestService studyRestService;
     @Autowired
-    private NetworkModificationService networkModificationService;
+    private NetworkModificationRestService networkModificationRestService;
     @Autowired
-    private CaseService caseService;
+    private CaseRestService caseRestService;
     @Autowired
-    private MonitorService monitorService;
+    private MonitorRestService monitorRestService;
     @Autowired
     private RemoteServicesProperties remoteServicesProperties;
     @Autowired
@@ -199,8 +208,6 @@ class ExploreTest {
     public static final String HEADER_UPDATE_TYPE_DIRECTORY = "directories";
 
     private static final long TIMEOUT = 1000;
-    @Autowired
-    private ClientHttpConnectorBuilderCustomizer<ReactorClientHttpConnectorBuilder> reactorResourceFactoryClientHttpConnectorBuilderCustomizer;
 
     @Retention(RetentionPolicy.RUNTIME)
     @Target(ElementType.METHOD)
@@ -213,13 +220,13 @@ class ExploreTest {
         HttpUrl baseHttpUrl = server.url("");
         String baseUrl = baseHttpUrl.toString().substring(0, baseHttpUrl.toString().length() - 1);
 
-        directoryService.setDirectoryServerBaseUri(baseUrl);
-        studyService.setStudyServerBaseUri(baseUrl);
-        filterService.setFilterServerBaseUri(baseUrl);
-        contingencyListService.setActionsServerBaseUri(baseUrl);
-        networkModificationService.setNetworkModificationServerBaseUri(baseUrl);
-        caseService.setBaseUri(baseUrl);
-        monitorService.setMonitorServerBaseUri(baseUrl);
+        directoryRestService.setDirectoryServerBaseUri(baseUrl);
+        studyRestService.setStudyServerBaseUri(baseUrl);
+        filterRestService.setFilterServerBaseUri(baseUrl);
+        contingencyListRestService.setActionsServerBaseUri(baseUrl);
+        networkModificationRestService.setNetworkModificationServerBaseUri(baseUrl);
+        caseRestService.setBaseUri(baseUrl);
+        monitorRestService.setMonitorServerBaseUri(baseUrl);
         userAdminService.setUserAdminServerBaseUri(baseUrl);
         remoteServicesProperties.getServices().forEach(s -> s.setBaseUri(baseUrl));
 
@@ -227,9 +234,9 @@ class ExploreTest {
         if (testInfo.getTestMethod().map(m -> m.isAnnotationPresent(UsesWireMock.class)).orElse(false)) {
             wireMockServer = new WireMockServer(wireMockConfig().dynamicPort());
             wireMockServer.start();
-            directoryService.setDirectoryServerBaseUri(wireMockServer.baseUrl());
-            filterService.setFilterServerBaseUri(wireMockServer.baseUrl());
-            studyService.setStudyServerBaseUri(wireMockServer.baseUrl());
+            directoryRestService.setDirectoryServerBaseUri(wireMockServer.baseUrl());
+            filterRestService.setFilterServerBaseUri(wireMockServer.baseUrl());
+            studyRestService.setStudyServerBaseUri(wireMockServer.baseUrl());
         }
 
         String privateStudyAttributesAsString = mapper.writeValueAsString(new ElementAttributes(PRIVATE_STUDY_UUID, STUDY1, "STUDY", USER1, 0, null));
@@ -242,9 +249,9 @@ class ExploreTest {
                 "CONTINGENCY_LIST", USER1, 0, null));
         String listOfFormContingencyListAttributesAsString = mapper.writeValueAsString(List.of(new ElementAttributes(CONTINGENCY_LIST_UUID, FILTER_CONTINGENCY_LIST, "CONTINGENCY_LIST", USER1, 0,
                 null)));
-        String filterAttributesAsString = mapper.writeValueAsString(new ElementAttributes(FILTER_UUID, FILTER_CONTINGENCY_LIST, FILTER, USER1, 0, null));
-        String filter2AttributesAsString = mapper.writeValueAsString(new ElementAttributes(FILTER_UUID_2, FILTER_CONTINGENCY_LIST_2, FILTER, USER1, 0, null));
-        String listOfFilterAttributesAsString = mapper.writeValueAsString(List.of(new ElementAttributes(FILTER_UUID, FILTER_CONTINGENCY_LIST, FILTER, USER1, 0, null)));
+        String filterAttributesAsString = mapper.writeValueAsString(new ElementAttributes(FILTER_UUID, FILTER_CONTINGENCY_LIST, DirectoryElementType.FILTER.name(), USER1, 0, null));
+        String filter2AttributesAsString = mapper.writeValueAsString(new ElementAttributes(FILTER_UUID_2, FILTER_CONTINGENCY_LIST_2, DirectoryElementType.FILTER.name(), USER1, 0, null));
+        String listOfFilterAttributesAsString = mapper.writeValueAsString(List.of(new ElementAttributes(FILTER_UUID, FILTER_CONTINGENCY_LIST, DirectoryElementType.FILTER.name(), USER1, 0, null)));
         String directoryAttributesAsString = mapper.writeValueAsString(new ElementAttributes(PARENT_DIRECTORY_UUID, "directory", "DIRECTORY", USER1, 0, null));
         String caseElementAttributesAsString = mapper.writeValueAsString(new ElementAttributes(CASE_UUID, "case", "CASE", USER1, 0L, null));
         String duplicatedCaseElementAttributesAsString = mapper.writeValueAsString(new ElementAttributes(CASE_COPY_UUID, "duplicated case", "CASE", USER1, 0L, "duplicated case description"));
@@ -257,7 +264,7 @@ class ExploreTest {
         String modificationElementAttributesAsString = mapper.writeValueAsString(new ElementAttributes(MODIFICATION_UUID, "one modif", "MODIFICATION", USER1, 0L, null));
         String modificationInfosAttributesAsString = mapper.writeValueAsString(List.of(modificationSpecificMetadata));
         String compositeModificationSpecificMetadataAsString = mapper.writeValueAsString(List.of(compositeModificationSpecificMetadata));
-        String compositeModificationAsString = mapper.writeValueAsString(new ElementAttributes(COMPOSITE_MODIFICATION_UUID, "a composite", MODIFICATION, USER1, 0, null));
+        String compositeModificationAsString = mapper.writeValueAsString(new ElementAttributes(COMPOSITE_MODIFICATION_UUID, "a composite", MODIFICATION.name(), USER1, 0, null));
         String compositeModificationIdAsString = mapper.writeValueAsString(MODIFICATION_UUID);
         String newStudyUuidAsString = mapper.writeValueAsString(STUDY_COPY_UUID);
         String newCaseUuidAsString = mapper.writeValueAsString(CASE_COPY_UUID);
@@ -266,7 +273,7 @@ class ExploreTest {
         String newParametersUuidAsString = mapper.writeValueAsString(PARAMETER_COPY_UUID);
         String newElementUuidAsString = mapper.writeValueAsString(ELEMENT_COPY_UUID);
         String newElementAttributesAsString = mapper.writeValueAsString(new ElementAttributes(ELEMENT_UUID, STUDY1, "STUDY", USER1, 0, null));
-        String compositeAttributesAsString = mapper.writeValueAsString(new ElementAttributes(ELEMENT_COMPOSITE_UUID, "a composite", MODIFICATION, USER1, 0, null));
+        String compositeAttributesAsString = mapper.writeValueAsString(new ElementAttributes(ELEMENT_COMPOSITE_UUID, "a composite", MODIFICATION.name(), USER1, 0, null));
         String listElementsAsString = "[" + newElementAttributesAsString + "," + publicStudyAttributesAsString + "]";
         String parentDirectoryPermissions = mapper.writeValueAsString(List.of(
                 new PermissionDTO(false, List.of(UUID.randomUUID(), UUID.randomUUID()), PermissionType.READ),
@@ -277,9 +284,12 @@ class ExploreTest {
         String elementNamesAsString = mapper.writeValueAsString(elementNames);
         String elementAttributeList = mapper.writeValueAsString(List.of(new ElementAttributes(PRIVATE_STUDY_UUID, STUDY1, "STUDY", USER1, 0, null)));
         // the directory name of a modification is outdated: its real name ("compositeName") comes from the network modification server
-        String modificationAttributeList = mapper.writeValueAsString(List.of(new ElementAttributes(COMPOSITE_MODIFICATION_UUID, "directoryName", MODIFICATION, USER1, 0, null)));
+        String modificationAttributeList = mapper.writeValueAsString(List.of(new ElementAttributes(COMPOSITE_MODIFICATION_UUID, "directoryName", MODIFICATION.name(), USER1, 0, null)));
         String elementAttributeWithModificationList = mapper.writeValueAsString(
                 List.of(new ElementAttributes(MODIFICATION_UUID, "initial modification name", "MODIFICATION", USER1, 0, null)));
+        String filterAttributeList = mapper.writeValueAsString(List.of(
+                new ElementAttributes(FILTER_UUID, "elementName", "FILTER", USER1, 0, null),
+                new ElementAttributes(FILTER_UUID_2, "elementName(1)", "FILTER", USER1, 0, null)));
 
         final Dispatcher dispatcher = new Dispatcher() {
             @SneakyThrows(JsonProcessingException.class)
@@ -466,9 +476,11 @@ class ExploreTest {
                     } else if (path.matches("/v1/elements/" + PARENT_DIRECTORY_UUID2 + "/path")) {
                         return new MockResponse.Builder().code(200).headers(Headers.of(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE))
                                 .body(GENERIC_STRING).build();
-                    } else if (path.matches("/v1/directories/" + PARENT_DIRECTORY_UUID2 + "/elementName/newNameCandidate[?]type=type")) {
+                    } else if (path.matches("/v1/directories/" + PARENT_DIRECTORY_UUID + "/nameModif/newNameCandidate[?]type=MODIFICATION")) {
+                        return new MockResponse(200, Headers.of(HttpHeaders.CONTENT_TYPE, MediaType.TEXT_PLAIN_VALUE), "nameModif");
+                    } else if (path.matches("/v1/directories/" + PARENT_DIRECTORY_UUID2 + "/elements[?]elementTypes=FILTER&recursive=false")) {
                         return new MockResponse.Builder().code(200).headers(Headers.of(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE))
-                                .body(GENERIC_STRING).build();
+                                .body(filterAttributeList).build();
                     } else if (path.matches("/v1/elements/indexation-infos[?]directoryUuid=directoryUuid&userInput=userInput")) {
                         return new MockResponse.Builder().code(200).headers(Headers.of(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE))
                                 .body(GENERIC_STRING).build();
@@ -843,8 +855,8 @@ class ExploreTest {
         mockMvc.perform(get("/v1/explore/elements/metadata?ids=" + FILTER_UUID + "," + PRIVATE_STUDY_UUID + "," + CONTINGENCY_LIST_UUID))
                 .andExpectAll(status().isOk());
 
-        ElementAttributes filter1 = new ElementAttributes(FILTER_UUID, FILTER_CONTINGENCY_LIST, FILTER, USER1, 0L, null, specificMetadata);
-        ElementAttributes filter2 = new ElementAttributes(FILTER_UUID_2, FILTER_CONTINGENCY_LIST_2, FILTER, USER1, 0L, null, specificMetadata2);
+        ElementAttributes filter1 = new ElementAttributes(FILTER_UUID, FILTER_CONTINGENCY_LIST, DirectoryElementType.FILTER.name(), USER1, 0L, null, specificMetadata);
+        ElementAttributes filter2 = new ElementAttributes(FILTER_UUID_2, FILTER_CONTINGENCY_LIST_2, DirectoryElementType.FILTER.name(), USER1, 0L, null, specificMetadata2);
         ElementAttributes caseElement = new ElementAttributes(CASE_UUID, "case", "CASE", USER1, 0L, null, caseSpecificMetadata);
 
         mockMvc.perform(get("/v1/explore/elements/metadata?ids=" + FILTER_UUID + "," + FILTER_UUID_2 + "&equipmentTypes=&elementTypes=FILTER"))
@@ -1092,7 +1104,7 @@ class ExploreTest {
         List<ElementAttributes> elementsMetadata = mapper.readValue(res, new TypeReference<>() { });
         String caseAttributesAsString = mapper.writeValueAsString(new ElementAttributes(CASE_UUID, "case", "CASE", USER1, 0L, null, caseSpecificMetadata));
         assertEquals(1, elementsMetadata.size());
-        assertEquals(mapper.writeValueAsString(elementsMetadata.get(0)), caseAttributesAsString);
+        assertEquals(mapper.writeValueAsString(elementsMetadata.getFirst()), caseAttributesAsString);
     }
 
     @Test
@@ -1110,7 +1122,10 @@ class ExploreTest {
 
     @Test
     void testGetElementsName() throws Exception {
-        MvcResult result = mockMvc.perform(get("/v1/explore/elements/name?ids=" + ELEMENT_UUID + "&ids=" + ELEMENT_UUID_2))
+        MvcResult result = mockMvc.perform(
+                get("/v1/explore/elements/name?ids=" + ELEMENT_UUID +
+                        "&ids=" + ELEMENT_UUID_2 +
+                        "&type=" + DirectoryElementType.FILTER.name()))
             .andExpect(status().isOk())
             .andReturn();
         String res = result.getResponse().getContentAsString();
@@ -1193,7 +1208,7 @@ class ExploreTest {
         String response = result.getResponse().getContentAsString();
         List<ElementAttributes> elementsMetadata = mapper.readValue(response, new TypeReference<>() { });
         assertEquals(1, elementsMetadata.size());
-        assertEquals(mapper.writeValueAsString(elementsMetadata.get(0)), expectedResult);
+        assertEquals(mapper.writeValueAsString(elementsMetadata.getFirst()), expectedResult);
     }
 
     @Test
@@ -1428,15 +1443,74 @@ class ExploreTest {
         ).andExpect(status().isOk());
     }
 
-    @Test
-    void testMoveElementsDirectory() throws Exception {
-        ElementAttributes elementAttributes = new ElementAttributes();
-        elementAttributes.setElementName(STUDY1);
-        mockMvc.perform(put("/v1/explore/elements?targetDirectoryUuid={parentDirectoryUuid}",
-                PARENT_DIRECTORY_UUID)
+    private void stubMoveElements(List<ElementAttributes> movedElements, List<ElementAttributes> targetDirectoryElements) throws Exception {
+        String ids = movedElements.stream().map(e -> "ids=" + e.getElementUuid()).collect(Collectors.joining("&"));
+        wireMockServer.stubFor(WireMock.any(WireMock.urlPathEqualTo("/v1/elements/authorized"))
+                .willReturn(WireMock.ok()));
+        wireMockServer.stubFor(WireMock.get(WireMock.urlEqualTo("/v1/elements/types?" + ids + "&strictMode=false"))
+                .willReturn(WireMock.okJson(mapper.writeValueAsString(movedElements.stream()
+                        .collect(Collectors.groupingBy(ElementAttributes::getType,
+                                Collectors.mapping(ElementAttributes::getElementUuid, Collectors.toList())))))));
+        String elementIds = movedElements.stream().map(e -> e.getElementUuid().toString()).collect(Collectors.joining(","));
+        wireMockServer.stubFor(WireMock.get(WireMock.urlEqualTo("/v1/elements?ids=" + elementIds))
+                .willReturn(WireMock.okJson(mapper.writeValueAsString(movedElements))));
+        // names and target directory elements are requested by type, as the directory server would answer
+        Map<String, List<ElementAttributes>> movedElementsByType = movedElements.stream()
+                .collect(Collectors.groupingBy(ElementAttributes::getType));
+        for (Map.Entry<String, List<ElementAttributes>> entry : movedElementsByType.entrySet()) {
+            String type = entry.getKey();
+            String namesQuery = entry.getValue().stream().map(e -> "ids=" + e.getElementUuid()).collect(Collectors.joining("&"));
+            wireMockServer.stubFor(WireMock.get(WireMock.urlEqualTo("/v1/elements/names?" + namesQuery + "&strictMode=false"))
+                    .willReturn(WireMock.okJson(mapper.writeValueAsString(entry.getValue().stream()
+                            .collect(Collectors.toMap(ElementAttributes::getElementUuid, ElementAttributes::getElementName))))));
+            wireMockServer.stubFor(WireMock.get(WireMock.urlEqualTo("/v1/directories/" + PARENT_DIRECTORY_UUID + "/elements?elementTypes=" + type + "&recursive=false"))
+                    .willReturn(WireMock.okJson(mapper.writeValueAsString(targetDirectoryElements.stream()
+                            .filter(e -> type.equals(e.getType()))
+                            .toList()))));
+        }
+        wireMockServer.stubFor(WireMock.put(WireMock.urlPathEqualTo("/v1/elements"))
+                .willReturn(WireMock.ok()));
+        wireMockServer.stubFor(WireMock.post(WireMock.urlPathMatching("/v1/studies/.*/notification"))
+                .willReturn(WireMock.ok()));
+    }
+
+    private ResultActions moveElements(List<UUID> elementsUuids) throws Exception {
+        return mockMvc.perform(put("/v1/explore/elements?targetDirectoryUuid={parentDirectoryUuid}", PARENT_DIRECTORY_UUID)
                 .contentType(MediaType.APPLICATION_JSON)
-                .content(mapper.writeValueAsString(List.of(ELEMENT_UUID, PUBLIC_STUDY_UUID)))
-        ).andExpect(status().isOk());
+                .content(mapper.writeValueAsString(elementsUuids)));
+    }
+
+    @Test
+    @UsesWireMock
+    void testMoveElementsDirectory() throws Exception {
+        UUID studyUuid = UUID.randomUUID();
+        UUID filterUuid = UUID.randomUUID();
+        // the target directory contains elements with the same names as the moved ones but with other types:
+        // no conflict since the check is done by type
+        stubMoveElements(
+                List.of(new ElementAttributes(studyUuid, STUDY1, DirectoryElementType.STUDY.name(), USER1, 0, null),
+                        new ElementAttributes(filterUuid, FILTER_CONTINGENCY_LIST, DirectoryElementType.FILTER.name(), USER1, 0, null)),
+                List.of(new ElementAttributes(UUID.randomUUID(), STUDY1, DirectoryElementType.FILTER.name(), USER1, 0, null),
+                        new ElementAttributes(UUID.randomUUID(), FILTER_CONTINGENCY_LIST, DirectoryElementType.STUDY.name(), USER1, 0, null)));
+
+        moveElements(List.of(studyUuid, filterUuid)).andExpect(status().isOk());
+
+        wireMockServer.verify(1, WireMock.putRequestedFor(WireMock.urlEqualTo("/v1/elements?targetDirectoryUuid=" + PARENT_DIRECTORY_UUID)));
+        wireMockServer.verify(1, WireMock.postRequestedFor(WireMock.urlPathEqualTo("/v1/studies/" + studyUuid + "/notification")));
+        wireMockServer.verify(1, WireMock.getRequestedFor(WireMock.urlPathEqualTo("/v1/elements")));
+    }
+
+    @Test
+    @UsesWireMock
+    void testMoveElementsDirectoryNameConflictWithTargetDirectory() throws Exception {
+        UUID studyUuid = UUID.randomUUID();
+        stubMoveElements(
+                List.of(new ElementAttributes(studyUuid, STUDY1, "STUDY", USER1, 0, null)),
+                List.of(new ElementAttributes(UUID.randomUUID(), STUDY1, "STUDY", USER1, 0, null)));
+
+        moveElements(List.of(studyUuid)).andExpect(status().isConflict());
+
+        wireMockServer.verify(0, WireMock.putRequestedFor(WireMock.urlPathEqualTo("/v1/elements")));
     }
 
     @Test
@@ -1445,7 +1519,7 @@ class ExploreTest {
         ElementAttributes elementAttributes = new ElementAttributes();
         elementAttributes.setElementName(STUDY1);
         elementAttributes.setType("STUDY");
-        doReturn(elementAttributes).when(directoryService).getElementInfos(FORBIDDEN_ELEMENT_UUID);
+        doReturn(elementAttributes).when(directoryRestService).getElementInfos(FORBIDDEN_ELEMENT_UUID);
         mockMvc.perform(put("/v1/explore/elements/{id}", FORBIDDEN_ELEMENT_UUID)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(mapper.writeValueAsString(elementAttributes))
@@ -1496,7 +1570,7 @@ class ExploreTest {
                 .andReturn();
         String expected = mapper.writeValueAsString(
                 List.of(new ElementAttributes(MODIFICATION_UUID, "modification name", "MODIFICATION",
-                        USER1, 0, "modif description", modificationSpecificMetadata)));
+                        USER1, 0, "modif description", null)));
         assertEquals(expected, result.getResponse().getContentAsString());
 
         var requests = TestUtils.getRequestsWithBodyDone(1, server);
@@ -1579,13 +1653,13 @@ class ExploreTest {
     void testModificationNameExists() throws Exception {
         // the name stored in the network modification server is used, not the directory one
         mockMvc.perform(head("/v1/explore/elements/checkName?directoryUuid={directoryUuid}&elementName={elementName}&elementType={elementType}",
-                        PARENT_DIRECTORY_UUID2, "compositeName", MODIFICATION))
+                        PARENT_DIRECTORY_UUID2, "compositeName", MODIFICATION.name()))
                 .andExpect(status().isOk());
         var requests = TestUtils.getRequestsWithBodyDone(2, server);
         assertTrue(requests.stream().anyMatch(r -> r.getPath().contains("/v1/network-modifications/metadata?ids=" + COMPOSITE_MODIFICATION_UUID)));
 
         mockMvc.perform(head("/v1/explore/elements/checkName?directoryUuid={directoryUuid}&elementName={elementName}&elementType={elementType}",
-                        PARENT_DIRECTORY_UUID2, "directoryName", MODIFICATION))
+                        PARENT_DIRECTORY_UUID2, "directoryName", MODIFICATION.name()))
                 .andExpect(status().isNoContent());
         TestUtils.getRequestsWithBodyDone(2, server);
     }
@@ -1611,13 +1685,14 @@ class ExploreTest {
 
     @Test
     void testGetElementNameCandidate() throws Exception {
-        MvcResult result = mockMvc.perform(get("/v1/explore/directories/{directoryUuid}/elementName/newNameCandidate?type=type", PARENT_DIRECTORY_UUID2))
+        MvcResult result = mockMvc.perform(get("/v1/explore/directories/{directoryUuid}/elementName/newNameCandidate?type=FILTER", PARENT_DIRECTORY_UUID2))
                 .andExpect(status().isOk())
                 .andReturn();
-        assertEquals(GENERIC_STRING, result.getResponse().getContentAsString());
+        // "elementName" and "elementName(1)" are already used by filters in this directory
+        assertEquals("elementName(2)", result.getResponse().getContentAsString());
 
         var requests = TestUtils.getRequestsWithBodyDone(1, server);
-        assertTrue(requests.stream().anyMatch(r -> r.getPath().contains("/v1/directories/" + PARENT_DIRECTORY_UUID2 + "/elementName/newNameCandidate")));
+        assertTrue(requests.stream().anyMatch(r -> r.getPath().equals("/v1/directories/" + PARENT_DIRECTORY_UUID2 + "/elements?elementTypes=FILTER&recursive=false")));
     }
 
     @Test
@@ -1646,6 +1721,20 @@ class ExploreTest {
 
     @Test
     @UsesWireMock
+    @WithMockUser(username = USER1)
+    void testUnloadStudy() throws Exception {
+        wireMockServer.stubFor(WireMock.post(WireMock.urlEqualTo("/v1/studies/" + PRIVATE_STUDY_UUID + "/unload"))
+                .willReturn(WireMock.ok()));
+        doNothing().when(directoryRestService).updateElementsStatus(List.of(PRIVATE_STUDY_UUID), DirectoryElementStatus.UNLOADING);
+        doNothing().when(directoryRestService).updateElementsStatus(List.of(PRIVATE_STUDY_UUID), DirectoryElementStatus.UNLOADED);
+        mockMvc.perform(post("/v1/explore/studies/{studyId}/unload", PRIVATE_STUDY_UUID))
+                .andExpect(status().isOk());
+
+        wireMockServer.verify(1, WireMock.postRequestedFor(WireMock.urlEqualTo("/v1/studies/" + PRIVATE_STUDY_UUID + "/unload")));
+    }
+
+    @Test
+    @UsesWireMock
     void testDeleteElementsFromDirectoryRevertsStatusWhenElementDeletionFails() throws Exception {
         wireMockServer.stubFor(WireMock.get(WireMock.urlEqualTo("/v1/elements/" + PRIVATE_STUDY_UUID))
                 .willReturn(WireMock.ok()
@@ -1660,14 +1749,14 @@ class ExploreTest {
                 .willReturn(WireMock.ok()));
 
         doThrow(new RuntimeException("simulated failure"))
-                .when(directoryService).deleteElement(FILTER_UUID);
+                .when(exploreService).delete(FILTER_UUID);
 
         CountDownLatch reconciliationDone = new CountDownLatch(1);
         doAnswer(invocation -> {
             Object result = invocation.callRealMethod();
             reconciliationDone.countDown();
             return result;
-        }).when(directoryService).updateElementsStatus(List.of(FILTER_UUID), DirectoryElementStatus.CREATED);
+        }).when(directoryRestService).updateElementsStatus(List.of(FILTER_UUID), DirectoryElementStatus.CREATED);
 
         deleteElements(List.of(FILTER_UUID, PRIVATE_STUDY_UUID), PARENT_DIRECTORY_UUID);
 
@@ -1712,4 +1801,27 @@ class ExploreTest {
                         .queryParam("parentDirectoryUuid", PARENT_DIRECTORY_UUID.toString()))
                 .andExpect(status().isConflict());
     }
+
+    @Test
+    @UsesWireMock
+    void testGetElementsPermissions() throws Exception {
+        List<UUID> elementUuids = List.of(
+                UUID.fromString("4b9d717d-cf08-4c7a-a0fb-07ff15010fbb"),
+                UUID.fromString("5b01e2d7-afad-4b28-90de-874905d0b552"),
+                UUID.fromString("29491e8c-7128-4100-99a5-4006ccb9b4c2"));
+        Map<UUID, PermissionType> permissions = Map.of(
+                elementUuids.get(0), PermissionType.READ,
+                elementUuids.get(1), PermissionType.WRITE);
+        wireMockServer.stubFor(WireMock.get(WireMock.urlPathEqualTo("/v1/elements/permissions"))
+                .withQueryParam("ids", WireMock.havingExactly(elementUuids.stream().map(UUID::toString).toArray(String[]::new)))
+                .willReturn(WireMock.okJson(mapper.writeValueAsString(permissions))));
+
+        mockMvc.perform(get("/v1/explore/elements/permissions")
+                        .param("ids", elementUuids.stream().map(UUID::toString).toArray(String[]::new)))
+                .andExpect(status().isOk())
+                .andExpect(content().json(mapper.writeValueAsString(permissions)));
+
+        verify(directoryRestService).getElementsPermissions(elementUuids);
+    }
+
 }

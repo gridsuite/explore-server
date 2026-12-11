@@ -1,14 +1,14 @@
-/**
- * Copyright (c) 2024, RTE (http://www.rte-france.com)
- * This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at http://mozilla.org/MPL/2.0/.
+/*
+  Copyright (c) 2026, RTE (http://www.rte-france.com)
+  This Source Code Form is subject to the terms of the Mozilla Public
+  License, v. 2.0. If a copy of the MPL was not distributed with this
+  file, You can obtain one at http://mozilla.org/MPL/2.0/.
  */
-package org.gridsuite.explore.server.services;
+package org.gridsuite.explore.server.services.modification;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import lombok.Setter;
-import org.gridsuite.explore.server.dto.ElementAttributes;
+import org.gridsuite.explore.server.services.RemoteServicesProperties;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.MediaType;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -25,10 +25,10 @@ import java.util.stream.Collectors;
 import static org.gridsuite.explore.server.ExploreConstants.HEADER_USER_ID;
 
 /**
- * @author David Braquart <david.braquart at rte-france.com>
+ * @author Mathieu DEHARBE <mathieu.deharbe at rte-france.com>
  */
 @Service
-public class NetworkModificationService implements IDirectoryElementsService {
+public class NetworkModificationRestService {
     private static final String NETWORK_MODIFICATION_API_VERSION = "v1";
     private static final String DELIMITER = "/";
     public static final String UUIDS = "uuids";
@@ -42,12 +42,16 @@ public class NetworkModificationService implements IDirectoryElementsService {
     private String networkModificationServerBaseUri;
     private final RestClient restClient;
 
-    public NetworkModificationService(RestClient restClient, RemoteServicesProperties remoteServicesProperties) {
+    public NetworkModificationRestService(RestClient restClient, RemoteServicesProperties remoteServicesProperties) {
         this.restClient = restClient;
         this.networkModificationServerBaseUri = remoteServicesProperties.getServiceUri("network-modification-server");
     }
 
-    public Map<UUID, UUID> duplicateCompositeModifications(List<UUID> modificationUuids) {
+    /**
+     * @param modificationNamesByUuid source composite uuids mapped with the name of their duplicate, null to keep the source name
+     * @return the duplicated composite uuids mapped with their source uuid
+     */
+    public Map<UUID, UUID> duplicateCompositeModifications(Map<UUID, String> modificationNamesByUuid) {
         String path = UriComponentsBuilder.fromPath(DELIMITER + NETWORK_MODIFICATION_API_VERSION + DELIMITER + NETWORK_COMPOSITE_MODIFICATIONS_PATH + DELIMITER + "duplication")
                 .buildAndExpand()
                 .toUriString();
@@ -55,24 +59,25 @@ public class NetworkModificationService implements IDirectoryElementsService {
         return restClient.post()
             .uri(networkModificationServerBaseUri + path)
             .contentType(MediaType.APPLICATION_JSON)
-            .body(modificationUuids)
+            .body(modificationNamesByUuid)
             .retrieve()
             .body(new ParameterizedTypeReference<>() { });
     }
 
-    public UUID createCompositeModification(List<UUID> modificationUuids, String compositeModificationName, List<String> rootNetworkTags) {
+    public UUID createCompositeModification(List<UUID> modificationUuids, String compositeModificationName, List<String> rootNetworkTags, String description) {
         String path = UriComponentsBuilder.fromPath(DELIMITER + NETWORK_MODIFICATION_API_VERSION + DELIMITER + NETWORK_COMPOSITE_MODIFICATIONS_PATH)
                 .queryParam(NAME, compositeModificationName)
                 .queryParam(ROOT_NETWORK_TAGS, rootNetworkTags)
+                .queryParam(DESCRIPTION, description)
                 .buildAndExpand()
                 .toUriString();
 
         return restClient.post()
-            .uri(networkModificationServerBaseUri + path)
-            .contentType(MediaType.APPLICATION_JSON)
-            .body(modificationUuids)
-            .retrieve()
-            .body(UUID.class);
+                .uri(networkModificationServerBaseUri + path)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(modificationUuids)
+                .retrieve()
+                .body(UUID.class);
     }
 
     public void createModification(UUID groupUuid, JsonNode modification) {
@@ -84,25 +89,26 @@ public class NetworkModificationService implements IDirectoryElementsService {
         Map<String, Object> body = Map.of("first", modification, "second", List.of());
 
         restClient.post()
-            .uri(networkModificationServerBaseUri + path)
-            .contentType(MediaType.APPLICATION_JSON)
-            .body(body)
-            .retrieve()
-            .body(JsonNode.class);
+                .uri(networkModificationServerBaseUri + path)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(body)
+                .retrieve()
+                .body(JsonNode.class);
     }
 
-    public void replaceCompositeModification(UUID compositeModificationId, String newName, List<UUID> modificationUuids) {
+    public void replaceCompositeModification(UUID compositeModificationId, String newName, String description, List<UUID> modificationUuids) {
         String path = UriComponentsBuilder.fromPath(DELIMITER + NETWORK_MODIFICATION_API_VERSION + DELIMITER + NETWORK_COMPOSITE_MODIFICATIONS_PATH + DELIMITER + compositeModificationId + "/replace")
                 .queryParam(NAME, newName)
+                .queryParam(DESCRIPTION, description)
                 .buildAndExpand()
                 .toUriString();
 
         restClient.put()
-            .uri(networkModificationServerBaseUri + path)
-            .contentType(MediaType.APPLICATION_JSON)
-            .body(modificationUuids)
-            .retrieve()
-            .toBodilessEntity();
+                .uri(networkModificationServerBaseUri + path)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(modificationUuids)
+                .retrieve()
+                .toBodilessEntity();
     }
 
     /**
@@ -115,7 +121,7 @@ public class NetworkModificationService implements IDirectoryElementsService {
                         DELIMITER + NETWORK_MODIFICATIONS_PATH +
                         DELIMITER + compositeModificationId +
                         DELIMITER + "name-and-description"
-                );
+        );
         String path = uriComponentsBuilder.buildAndExpand().toUriString();
         String userId = SecurityContextHolder.getContext().getAuthentication().getName();
         Map<String, Object> modificationMetadata = new HashMap<>();
@@ -128,17 +134,16 @@ public class NetworkModificationService implements IDirectoryElementsService {
         }
 
         restClient.put()
-            .uri(networkModificationServerBaseUri + path)
-            .header(HEADER_USER_ID, userId)
-            .contentType(MediaType.APPLICATION_JSON)
-            .body(modificationMetadata)
-            .retrieve()
-            .toBodilessEntity();
+                .uri(networkModificationServerBaseUri + path)
+                .header(HEADER_USER_ID, userId)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(modificationMetadata)
+                .retrieve()
+                .toBodilessEntity();
     }
 
     public void updateCompositeModificationActivation(List<UUID> modificationUuids, boolean active) {
-        String path = UriComponentsBuilder.fromPath(DELIMITER + NETWORK_MODIFICATION_API_VERSION + DELIMITER + NETWORK_MODIFICATIONS_PATH)
-                .queryParam(UUIDS, modificationUuids)
+        String path = UriComponentsBuilder.fromPath(DELIMITER + NETWORK_MODIFICATION_API_VERSION + DELIMITER + NETWORK_MODIFICATIONS_PATH + DELIMITER + "activation")
                 .queryParam("active", active)
                 .buildAndExpand()
                 .toUriString();
@@ -147,13 +152,14 @@ public class NetworkModificationService implements IDirectoryElementsService {
         restClient.put()
             .uri(networkModificationServerBaseUri + path)
             .header(HEADER_USER_ID, userId)
+            .contentType(MediaType.APPLICATION_JSON)
+            .body(modificationUuids)
             .retrieve()
             .toBodilessEntity();
     }
 
     public void updateRootNetworkApplicability(List<UUID> modificationUuids, String rootNetworkTag, boolean applicable) {
         String path = UriComponentsBuilder.fromPath(DELIMITER + NETWORK_MODIFICATION_API_VERSION + DELIMITER + NETWORK_MODIFICATIONS_PATH + DELIMITER + "root-network-applicability")
-                .queryParam(UUIDS, modificationUuids)
                 .queryParam("rootNetworkTag", rootNetworkTag)
                 .queryParam("applicable", applicable)
                 .buildAndExpand()
@@ -163,14 +169,19 @@ public class NetworkModificationService implements IDirectoryElementsService {
         restClient.put()
             .uri(networkModificationServerBaseUri + path)
             .header(HEADER_USER_ID, userId)
+            .contentType(MediaType.APPLICATION_JSON)
+            .body(modificationUuids)
             .retrieve()
             .toBodilessEntity();
     }
 
-    @Override
-    public void delete(UUID id) {
-        String path = UriComponentsBuilder.fromPath(DELIMITER + NETWORK_MODIFICATION_API_VERSION + DELIMITER + NETWORK_MODIFICATIONS_PATH)
-                .queryParam(UUIDS, List.of(id))
+    /**
+     * Deletes root network tags from the applicabilities of the given modifications, and of the content of the composites
+     */
+    public void deleteRootNetworkTags(List<UUID> modificationUuids, List<String> rootNetworkTags) {
+        String path = UriComponentsBuilder.fromPath(DELIMITER + NETWORK_MODIFICATION_API_VERSION + DELIMITER + NETWORK_MODIFICATIONS_PATH + DELIMITER + "root-network-tag")
+                .queryParam(UUIDS, modificationUuids)
+                .queryParam(ROOT_NETWORK_TAGS, rootNetworkTags)
                 .buildAndExpand()
                 .toUriString();
 
@@ -180,7 +191,18 @@ public class NetworkModificationService implements IDirectoryElementsService {
             .toBodilessEntity();
     }
 
-    @Override
+    public void delete(UUID id) {
+        String path = UriComponentsBuilder.fromPath(DELIMITER + NETWORK_MODIFICATION_API_VERSION + DELIMITER + NETWORK_MODIFICATIONS_PATH)
+                .queryParam(UUIDS, List.of(id))
+                .buildAndExpand()
+                .toUriString();
+
+        restClient.delete()
+                .uri(networkModificationServerBaseUri + path)
+                .retrieve()
+                .toBodilessEntity();
+    }
+
     public List<Map<String, Object>> getMetadata(List<UUID> modificationUuids) {
         var ids = modificationUuids.stream().map(UUID::toString).collect(Collectors.joining(","));
         String path = UriComponentsBuilder
@@ -189,9 +211,9 @@ public class NetworkModificationService implements IDirectoryElementsService {
                 .toUriString();
 
         return restClient.get()
-            .uri(networkModificationServerBaseUri + path)
-            .retrieve()
-            .body(new ParameterizedTypeReference<>() { });
+                .uri(networkModificationServerBaseUri + path)
+                .retrieve()
+                .body(new ParameterizedTypeReference<>() { });
     }
 
     public List<Object> getCompositeModificationContent(UUID compositeModificationId) {
@@ -208,22 +230,8 @@ public class NetworkModificationService implements IDirectoryElementsService {
                 .buildAndExpand(compositeModificationId)
                 .toUriString();
         return restClient.get()
-            .uri(networkModificationServerBaseUri + path)
-            .retrieve()
-            .body(new ParameterizedTypeReference<>() { });
-    }
-
-    @Override
-    public ElementAttributes populateMetadataItem(ElementAttributes elementAttributes, Map<String, Object> metadataItem) {
-        if (metadataItem != null) {
-            if (metadataItem.containsKey(NAME) && metadataItem.get(NAME) != null) {
-                elementAttributes.setElementName(metadataItem.get(NAME).toString());
-            }
-            if (metadataItem.containsKey(DESCRIPTION) && metadataItem.get(DESCRIPTION) != null) {
-                elementAttributes.setDescription(metadataItem.get(DESCRIPTION).toString());
-            }
-        }
-        elementAttributes.setSpecificMetadata(metadataItem);
-        return elementAttributes;
+                .uri(networkModificationServerBaseUri + path)
+                .retrieve()
+                .body(new ParameterizedTypeReference<>() { });
     }
 }
