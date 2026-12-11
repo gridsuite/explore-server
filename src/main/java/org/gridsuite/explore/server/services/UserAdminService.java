@@ -10,6 +10,7 @@ import lombok.Setter;
 import org.gridsuite.explore.server.dto.QuotaState;
 import org.gridsuite.explore.server.dto.QuotaType;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
@@ -35,8 +36,8 @@ public class UserAdminService {
     private String userAdminServerBaseUri;
 
     @Autowired
-    public UserAdminService(RestClient restClient, RemoteServicesProperties remoteServicesProperties) {
-        this.userAdminServerBaseUri = remoteServicesProperties.getServiceUri("user-admin-server");
+    public UserAdminService(RestClient restClient, @Value("${gridsuite.services.user-admin-server.base-uri:http://user-admin-server/}") String userAdminServerBaseUri) {
+        this.userAdminServerBaseUri = userAdminServerBaseUri;
         this.restClient = restClient;
     }
 

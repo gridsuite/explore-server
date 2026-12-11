@@ -6,7 +6,7 @@
  */
 package org.gridsuite.explore.server.services.monitor;
 
-import org.gridsuite.explore.server.services.RemoteServicesProperties;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
@@ -33,9 +33,9 @@ public class MonitorRestService {
 
     private RestClient restClient;
 
-    public MonitorRestService(RestClient.Builder restClientBuilder, RemoteServicesProperties remoteServicesProperties) {
+    public MonitorRestService(RestClient.Builder restClientBuilder, @Value("${gridsuite.services.monitor-server.base-uri:http://monitor-server/}") String monitorServerBaseUri) {
         this.restClientBuilder = restClientBuilder;
-        this.monitorServerBaseUri = remoteServicesProperties.getServiceUri("monitor-server");
+        this.monitorServerBaseUri = monitorServerBaseUri;
         this.restClient = restClientBuilder.baseUrl(monitorServerBaseUri + DELIMITER + MONITOR_API_VERSION).build();
     }
 

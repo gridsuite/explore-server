@@ -10,7 +10,7 @@ import lombok.Setter;
 import org.apache.commons.lang3.StringUtils;
 import org.gridsuite.explore.server.dto.NodeInfos;
 import org.gridsuite.explore.server.dto.TreeExportInfos;
-import org.gridsuite.explore.server.services.RemoteServicesProperties;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -38,8 +38,8 @@ public class StudyRestService {
     @Setter
     private String studyServerBaseUri;
 
-    public StudyRestService(RestClient restClient, RemoteServicesProperties remoteServicesProperties) {
-        this.studyServerBaseUri = remoteServicesProperties.getServiceUri("study-server");
+    public StudyRestService(RestClient restClient, @Value("${gridsuite.services.study-server.base-uri:http://study-server/}") String studyServerBaseUri) {
+        this.studyServerBaseUri = studyServerBaseUri;
         this.restClient = restClient;
     }
 
