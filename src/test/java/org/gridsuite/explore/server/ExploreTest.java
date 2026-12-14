@@ -485,6 +485,9 @@ class ExploreTest {
                     } else if (path.matches("/v1/directories/" + PARENT_DIRECTORY_UUID2 + "/elements[?]elementTypes=FILTER&recursive=false")) {
                         return new MockResponse.Builder().code(200).headers(Headers.of(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE))
                                 .body(filterAttributeList).build();
+                    } else if (path.matches("/v1/elements/indexation-infos[?]directoryUuid=directoryUuid&userInput=userInput")) {
+                        return new MockResponse.Builder().code(200).headers(Headers.of(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE))
+                                .body(filterAttributeList).build();
                     } else if (path.matches("/v1/elements/" + ELEMENT_UUID)) {
                         return new MockResponse.Builder().code(200).headers(Headers.of(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE))
                                 .body(newElementAttributesAsString).build();
@@ -1445,10 +1448,15 @@ class ExploreTest {
     }
 
     private void stubMoveElements(List<ElementAttributes> movedElements, List<ElementAttributes> targetDirectoryElements) throws Exception {
-        String ids = movedElements.stream().map(e -> e.getElementUuid().toString()).collect(Collectors.joining(","));
+        String ids = movedElements.stream().map(e -> "ids=" + e.getElementUuid()).collect(Collectors.joining("&"));
         wireMockServer.stubFor(WireMock.any(WireMock.urlPathEqualTo("/v1/elements/authorized"))
                 .willReturn(WireMock.ok()));
-        wireMockServer.stubFor(WireMock.get(WireMock.urlEqualTo("/v1/elements?ids=" + ids))
+        wireMockServer.stubFor(WireMock.get(WireMock.urlEqualTo("/v1/elements/types?" + ids + "&strictMode=false"))
+                .willReturn(WireMock.okJson(mapper.writeValueAsString(movedElements.stream()
+                        .collect(Collectors.groupingBy(ElementAttributes::getType,
+                                Collectors.mapping(ElementAttributes::getElementUuid, Collectors.toList())))))));
+        String elementIds = movedElements.stream().map(e -> e.getElementUuid().toString()).collect(Collectors.joining(","));
+        wireMockServer.stubFor(WireMock.get(WireMock.urlEqualTo("/v1/elements?ids=" + elementIds))
                 .willReturn(WireMock.okJson(mapper.writeValueAsString(movedElements))));
         // names and target directory elements are requested by type, as the directory server would answer
         Map<String, List<ElementAttributes>> movedElementsByType = movedElements.stream()
@@ -1728,6 +1736,8 @@ class ExploreTest {
     void testUnloadStudy() throws Exception {
         wireMockServer.stubFor(WireMock.post(WireMock.urlEqualTo("/v1/studies/" + PRIVATE_STUDY_UUID + "/unload"))
                 .willReturn(WireMock.ok()));
+        doNothing().when(directoryRestService).updateElementsStatus(List.of(PRIVATE_STUDY_UUID), DirectoryElementStatus.UNLOADING);
+        doNothing().when(directoryRestService).updateElementsStatus(List.of(PRIVATE_STUDY_UUID), DirectoryElementStatus.UNLOADED);
         mockMvc.perform(post("/v1/explore/studies/{studyId}/unload", PRIVATE_STUDY_UUID))
                 .andExpect(status().isOk());
 
@@ -1802,4 +1812,27 @@ class ExploreTest {
                         .queryParam("parentDirectoryUuid", PARENT_DIRECTORY_UUID.toString()))
                 .andExpect(status().isConflict());
     }
+
+    @Test
+    @UsesWireMock
+    void testGetElementsPermissions() throws Exception {
+        List<UUID> elementUuids = List.of(
+                UUID.fromString("4b9d717d-cf08-4c7a-a0fb-07ff15010fbb"),
+                UUID.fromString("5b01e2d7-afad-4b28-90de-874905d0b552"),
+                UUID.fromString("29491e8c-7128-4100-99a5-4006ccb9b4c2"));
+        Map<UUID, PermissionType> permissions = Map.of(
+                elementUuids.get(0), PermissionType.READ,
+                elementUuids.get(1), PermissionType.WRITE);
+        wireMockServer.stubFor(WireMock.get(WireMock.urlPathEqualTo("/v1/elements/permissions"))
+                .withQueryParam("ids", WireMock.havingExactly(elementUuids.stream().map(UUID::toString).toArray(String[]::new)))
+                .willReturn(WireMock.okJson(mapper.writeValueAsString(permissions))));
+
+        mockMvc.perform(get("/v1/explore/elements/permissions")
+                        .param("ids", elementUuids.stream().map(UUID::toString).toArray(String[]::new)))
+                .andExpect(status().isOk())
+                .andExpect(content().json(mapper.writeValueAsString(permissions)));
+
+        verify(directoryRestService).getElementsPermissions(elementUuids);
+    }
+
 }

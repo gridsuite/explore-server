@@ -297,6 +297,20 @@ public class DirectoryRestService {
                 .body(new ParameterizedTypeReference<>() { });
     }
 
+    public Map<String, List<UUID>> getIdsByElementType(List<UUID> ids) {
+        String path = UriComponentsBuilder
+                .fromPath(ELEMENTS_PATH + "/types")
+                .queryParam(PARAM_IDS, ids)
+                .queryParam("strictMode", false)
+                .buildAndExpand()
+                .toUriString();
+
+        return restClient.get()
+                .uri(directoryServerBaseUri + path)
+                .retrieve()
+                .body(new ParameterizedTypeReference<>() { });
+    }
+
     public void updateElement(UUID elementUuid, ElementAttributes elementAttributes) {
         String path = UriComponentsBuilder
                 .fromPath(ELEMENT_PATH)
@@ -370,6 +384,22 @@ public class DirectoryRestService {
                 .body(permissions)
                 .retrieve()
                 .toBodilessEntity();
+    }
+
+    public Map<UUID, PermissionType> getElementsPermissions(Collection<UUID> elementUuids) {
+        if (elementUuids.isEmpty()) {
+            return Map.of();
+        }
+        var path = UriComponentsBuilder.fromPath(DIRECTORIES_SERVER_ROOT_PATH + DELIMITER + "elements/permissions")
+                .queryParam("ids", elementUuids)
+                .buildAndExpand()
+                .toUriString();
+
+        Map<UUID, PermissionType> permissions = restClient.get()
+                .uri(directoryServerBaseUri + path)
+                .retrieve()
+                .body(new ParameterizedTypeReference<>() { });
+        return permissions == null ? Map.of() : permissions;
     }
 
     public void updateElementsStatus(List<UUID> elementUuids, DirectoryElementStatus status) {

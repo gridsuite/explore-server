@@ -501,7 +501,7 @@ public class ExploreService {
                                             String description, UUID parentDirectoryUuid, List<String> rootNetworkTags) {
         String finalName = getNameCandidate(parentDirectoryUuid, name, MODIFICATION);
         UUID modificationsUuid = networkModificationRestService.createCompositeModification(modificationUuids, finalName, rootNetworkTags, description);
-        // element names should always be null for the modifications because their names are stored in network modification server
+        // element names and descriptions should always be null for the modifications because theirs are stored in network modification server
         ElementAttributes elementAttributes = new ElementAttributes(modificationsUuid, null, MODIFICATION.name(), 0L, null);
         createDirectoryElementOrDeleteElement(elementAttributes, parentDirectoryUuid, getElementService(MODIFICATION)::delete);
         return modificationsUuid;
@@ -577,28 +577,27 @@ public class ExploreService {
 
     public void moveElementsDirectory(List<UUID> elementsUuids, UUID targetDirectoryUuid) {
         // checks name unicity by element type before moving the elements
-        List<ElementAttributes> elementsAttributes = directoryRestService.getElementsInfos(elementsUuids, null);
+        Map<String, List<UUID>> idsByType = directoryRestService.getIdsByElementType(elementsUuids);
         Set<UUID> movedUuids = new HashSet<>(elementsUuids);
 
-        elementsAttributes.stream()
-                .collect(Collectors.groupingBy(ElementAttributes::getType,
-                        Collectors.mapping(ElementAttributes::getElementUuid, Collectors.toList())))
-                .forEach((type, ids) -> {
-                    Set<String> usedNames = getDirectoryElements(targetDirectoryUuid, List.of(type), false).stream()
-                            // the moved elements may already be in the target directory
-                            .filter(element -> !movedUuids.contains(element.getElementUuid()))
-                            .map(ElementAttributes::getElementName)
-                            .collect(Collectors.toCollection(HashSet::new));
+        idsByType.forEach((type, ids) -> {
+            Set<String> usedNames = getDirectoryElements(targetDirectoryUuid, List.of(type), false).stream()
+                    // the moved elements may already be in the target directory
+                    .filter(element -> !movedUuids.contains(element.getElementUuid()))
+                    .map(ElementAttributes::getElementName)
+                    .collect(Collectors.toCollection(HashSet::new));
 
-                    getElementService(type).getNames(ids).values().forEach(name -> {
-                        if (!usedNames.add(name)) {
-                            throw new ExploreException(DIRECTORY_ELEMENT_NAME_CONFLICT,
-                                    String.format("Element with the same type and name '%s' already exists in the directory !", name));
-                        }
-                    });
-                });
+            getElementService(type).getNames(ids).values().forEach(name -> {
+                if (!usedNames.add(name)) {
+                    throw new ExploreException(DIRECTORY_ELEMENT_NAME_CONFLICT,
+                            String.format("Element with the same type and name '%s' already exists in the directory !", name),
+                            Map.of("elementName", name));
+                }
+            });
+        });
 
         directoryRestService.moveElementsDirectory(elementsUuids, targetDirectoryUuid);
+        List<ElementAttributes> elementsAttributes = directoryRestService.getElementsInfos(elementsUuids, null);
         elementsAttributes.forEach(this::notifyElementMoved);
     }
 
@@ -607,10 +606,7 @@ public class ExploreService {
             return getElementService(type).getNames(ids);
         } else {
             // if the user didn't specify a type, then the types of each elements have to be determined
-            Map<String, List<UUID>> idsByType = directoryRestService.getElementsInfos(ids, null, false).stream()
-                    .collect(Collectors.groupingBy(
-                            ElementAttributes::getType,
-                            Collectors.mapping(ElementAttributes::getElementUuid, Collectors.toList())));
+            Map<String, List<UUID>> idsByType = directoryRestService.getIdsByElementType(ids);
             Map<UUID, String> names = new HashMap<>();
             idsByType.forEach((elementType, elementIds) ->
                     names.putAll(getElementService(elementType).getNames(elementIds)));
@@ -850,7 +846,9 @@ public class ExploreService {
     }
 
     public void unloadStudy(UUID studyUuid) {
+        directoryRestService.updateElementsStatus(List.of(studyUuid), DirectoryElementStatus.UNLOADING);
         studyRestService.unloadStudy(studyUuid);
+        directoryRestService.updateElementsStatus(List.of(studyUuid), DirectoryElementStatus.UNLOADED);
     }
 
     // TODO : ? transférer ça direct dans ElementIndexationService ?
