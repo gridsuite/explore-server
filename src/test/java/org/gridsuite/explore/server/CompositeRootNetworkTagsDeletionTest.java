@@ -16,6 +16,7 @@ import org.gridsuite.explore.server.services.directory.DirectoryRestService;
 import org.gridsuite.explore.server.services.modification.NetworkModificationRestService;
 import org.gridsuite.explore.server.services.study.StudyRestService;
 import org.gridsuite.explore.server.utils.TestUtils;
+import org.gridsuite.explore.server.utils.elasticsearch.DisableElasticsearch;
 import org.gridsuite.explore.server.utils.wiremock.DirectoryServerStubs;
 import org.gridsuite.explore.server.utils.wiremock.NetworkModificationServerStubs;
 import org.gridsuite.explore.server.utils.wiremock.StudyServerStubs;
@@ -46,6 +47,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * Deleting root network tags of a composite modification, allowed only for the tags no study uses it with anymore
  */
 @SpringBootTest
+@DisableElasticsearch
 @AutoConfigureMockMvc
 @ContextConfiguration(classes = {ExploreApplication.class, TestChannelBinderConfiguration.class})
 @Import(AllowAllAuthTestConfiguration.class)

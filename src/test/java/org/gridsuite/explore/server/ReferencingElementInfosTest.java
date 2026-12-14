@@ -20,6 +20,7 @@ import org.gridsuite.explore.server.dto.ReferencingElementInfos;
 import org.gridsuite.explore.server.services.UserIdentityService;
 import org.gridsuite.explore.server.services.directory.DirectoryRestService;
 import org.gridsuite.explore.server.services.study.StudyRestService;
+import org.gridsuite.explore.server.utils.elasticsearch.DisableElasticsearch;
 import org.gridsuite.explore.server.utils.wiremock.DirectoryServerStubs;
 import org.gridsuite.explore.server.utils.wiremock.StudyServerStubs;
 import org.junit.jupiter.api.AfterEach;
@@ -50,6 +51,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * @author Florent MILLOT {@literal <florent.millot_externe at rte-france.com>}
  */
 @SpringBootTest
+@DisableElasticsearch
 @AutoConfigureMockMvc
 @Import(AllowAllAuthTestConfiguration.class)
 class ReferencingElementInfosTest {

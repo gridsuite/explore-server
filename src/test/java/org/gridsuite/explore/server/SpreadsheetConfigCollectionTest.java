@@ -20,6 +20,7 @@ import org.gridsuite.explore.server.services.UserAdminService;
 import org.gridsuite.explore.server.services.directory.DirectoryRestService;
 import org.gridsuite.explore.server.services.spreadsheet.SpreadsheetConfigCollectionRestService;
 import org.gridsuite.explore.server.utils.TestUtils;
+import org.gridsuite.explore.server.utils.elasticsearch.DisableElasticsearch;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -42,6 +43,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * @Author Ayoub LABIDI <ayoub.labidi at rte-france.com>
  */
 @SpringBootTest(classes = {ExploreApplication.class, TestChannelBinderConfiguration.class})
+@DisableElasticsearch
 @AutoConfigureMockMvc
 @Import(AllowAllAuthTestConfiguration.class)
 class SpreadsheetConfigCollectionTest {
