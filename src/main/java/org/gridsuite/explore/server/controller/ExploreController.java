@@ -13,10 +13,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.gridsuite.explore.server.ExploreApi;
-import org.gridsuite.explore.server.dto.CaseInfo;
-import org.gridsuite.explore.server.dto.ElementAttributes;
-import org.gridsuite.explore.server.dto.PermissionDTO;
-import org.gridsuite.explore.server.dto.ReferencingElementInfos;
+import org.gridsuite.explore.server.dto.*;
 import org.gridsuite.explore.server.services.ExploreService;
 import org.gridsuite.explore.server.services.StudyImportService;
 import org.gridsuite.explore.server.services.directory.DirectoryRestService;
@@ -677,7 +674,12 @@ public class ExploreController {
     public ResponseEntity<String> elementNameCandidate(@PathVariable("directoryUuid") UUID directoryUuid,
                                                        @PathVariable("elementName") String elementName,
                                                        @RequestParam("type") String type) {
-        return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON).body(directoryRestService.getNameCandidate(directoryUuid, elementName, type));
+        return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON)
+                .body(exploreService.getNameCandidate(
+                        directoryUuid,
+                        elementName,
+                        DirectoryElementType.valueOf(type)
+                ));
     }
 
     @GetMapping(value = "/explore/directories/elements/indexation-infos", produces = MediaType.APPLICATION_JSON_VALUE)
@@ -702,6 +704,18 @@ public class ExploreController {
                                          @RequestParam(name = "permission") PermissionType permission) {
         directoryRestService.checkPermission(List.of(elementUuid), null, permission);
         return ResponseEntity.ok().build();
+    }
+
+    @PreAuthorize("true")
+    @GetMapping(value = "/explore/elements/permissions", produces = MediaType.APPLICATION_JSON_VALUE)
+    @Operation(summary = "Get the permission the user holds on each of the given elements, "
+                         + "a directory being read on itself and any other element on its parent directory")
+    @ApiResponses(value = {
+        @ApiResponse(responseCode = "200", description = "The strongest permission held on each element, "
+                                                             + "the ones held no permission at all on and the unknown ones being left out"),
+    })
+    public ResponseEntity<Map<UUID, PermissionType>> getElementsPermissions(@RequestParam("ids") List<UUID> elementUuids) {
+        return ResponseEntity.ok().body(directoryRestService.getElementsPermissions(elementUuids));
     }
 
     @GetMapping(value = "/explore/elements/{elementUuid}/referencing-element-infos", produces = MediaType.APPLICATION_JSON_VALUE)
@@ -839,5 +853,14 @@ public class ExploreController {
                                             @RequestParam(QUERY_PARAM_PARENT_DIRECTORY_ID) UUID parentDirectoryUuid) {
         exploreService.assertCanCreateCase();
         return ResponseEntity.ok().body(studyImportService.importStudy(archiveFile, studyName, description, parentDirectoryUuid));
+    }
+
+    @PostMapping(value = "/explore/studies/{studyId}/unload")
+    @Operation(summary = "Unload a study")
+    @ApiResponses(value = {@ApiResponse(responseCode = "200", description = "Study has been successfully unloaded")})
+    @PreAuthorize("@authorizationService.canWrite(#studyId)")
+    public ResponseEntity<Void> unloadStudy(@PathVariable("studyId") UUID studyId) {
+        exploreService.unloadStudy(studyId);
+        return ResponseEntity.ok().build();
     }
 }
