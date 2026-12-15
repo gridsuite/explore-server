@@ -6,7 +6,7 @@
  */
 package org.gridsuite.explore.server.utils.elasticsearch;
 
-import org.gridsuite.explore.server.elasticsearch.DirectoryElementInfosRepository;
+import org.gridsuite.explore.server.elasticsearch.ElasticsearchElementsRepository;
 import org.mockito.Mockito;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
@@ -39,8 +39,8 @@ public @interface DisableElasticsearch {
         }
 
         @Bean
-        public DirectoryElementInfosRepository directoryElementInfosRepository() {
-            return Mockito.mock(DirectoryElementInfosRepository.class);
+        public ElasticsearchElementsRepository directoryElementInfosRepository() {
+            return Mockito.mock(ElasticsearchElementsRepository.class);
         }
     }
 }

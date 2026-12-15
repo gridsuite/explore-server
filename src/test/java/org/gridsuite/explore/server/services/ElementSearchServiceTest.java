@@ -6,8 +6,8 @@
  */
 package org.gridsuite.explore.server.services;
 
-import org.gridsuite.explore.server.dto.elasticsearch.IndexedESInfos;
-import org.gridsuite.explore.server.elasticsearch.DirectoryElementInfosRepository;
+import org.gridsuite.explore.server.dto.elasticsearch.IndexedElementsInfos;
+import org.gridsuite.explore.server.elasticsearch.ElasticsearchElementsRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -35,13 +35,13 @@ class ElementSearchServiceTest {
     public static final String DIRECTORY = "DIRECTORY";
 
     @Autowired
-    DirectoryElementInfosRepository directoryElementInfosRepository;
+    ElasticsearchElementsRepository elasticsearchElementsRepository;
 
     @Autowired
     ElementSearchService elementSearchService;
 
     private void cleanDB() {
-        directoryElementInfosRepository.deleteAll();
+        elasticsearchElementsRepository.deleteAll();
     }
 
     @BeforeEach
@@ -51,55 +51,55 @@ class ElementSearchServiceTest {
 
     @Test
     void testAddDeleteElementInfos() {
-        var element1Infos = IndexedESInfos.builder().id(UUID.randomUUID()).name("elementName1").type(TYPE_01).parentId(UUID.randomUUID()).subdirectoriesCount(0L).lastModificationDate(
+        var element1Infos = IndexedElementsInfos.builder().id(UUID.randomUUID()).name("elementName1").type(TYPE_01).parentId(UUID.randomUUID()).subdirectoriesCount(0L).lastModificationDate(
                 Instant.now().truncatedTo(ChronoUnit.SECONDS)).build();
-        var element2Infos = IndexedESInfos.builder().id(UUID.randomUUID()).name("elementName2").type(TYPE_02).parentId(UUID.randomUUID()).subdirectoriesCount(0L).lastModificationDate(
+        var element2Infos = IndexedElementsInfos.builder().id(UUID.randomUUID()).name("elementName2").type(TYPE_02).parentId(UUID.randomUUID()).subdirectoriesCount(0L).lastModificationDate(
                 Instant.now().truncatedTo(ChronoUnit.SECONDS)).build();
-        var directoryInfos = IndexedESInfos.builder().id(UUID.randomUUID()).name("aDirectory").type(DIRECTORY).parentId(UUID.randomUUID()).subdirectoriesCount(0L).lastModificationDate(
+        var directoryInfos = IndexedElementsInfos.builder().id(UUID.randomUUID()).name("aDirectory").type(DIRECTORY).parentId(UUID.randomUUID()).subdirectoriesCount(0L).lastModificationDate(
                 Instant.now().truncatedTo(ChronoUnit.SECONDS)).build();
-        var element3Infos = IndexedESInfos.builder().id(UUID.randomUUID()).name("elementName3").type(TYPE_03).parentId(UUID.randomUUID()).subdirectoriesCount(0L).lastModificationDate(
+        var element3Infos = IndexedElementsInfos.builder().id(UUID.randomUUID()).name("elementName3").type(TYPE_03).parentId(UUID.randomUUID()).subdirectoriesCount(0L).lastModificationDate(
                 Instant.now().truncatedTo(ChronoUnit.SECONDS)).build();
 
         // Add
-        List<IndexedESInfos> infos = List.of(element1Infos, element2Infos, directoryInfos, element3Infos);
-        directoryElementInfosRepository.saveAll(infos);
-        List<IndexedESInfos> infosDB = new ArrayList<>(StreamSupport.stream(directoryElementInfosRepository.findAll().spliterator(), false).toList());
+        List<IndexedElementsInfos> infos = List.of(element1Infos, element2Infos, directoryInfos, element3Infos);
+        elasticsearchElementsRepository.saveAll(infos);
+        List<IndexedElementsInfos> infosDB = new ArrayList<>(StreamSupport.stream(elasticsearchElementsRepository.findAll().spliterator(), false).toList());
         assertEquals(4, infosDB.size());
         assertEquals(infos, infosDB);
 
         // Modify
         element1Infos.setName("newName");
-        directoryElementInfosRepository.save(element1Infos);
-        assertEquals(element1Infos, directoryElementInfosRepository.findById(element1Infos.getId()).orElseThrow());
+        elasticsearchElementsRepository.save(element1Infos);
+        assertEquals(element1Infos, elasticsearchElementsRepository.findById(element1Infos.getId()).orElseThrow());
 
         // Delete
-        directoryElementInfosRepository.deleteAll();
-        assertEquals(0, directoryElementInfosRepository.count());
+        elasticsearchElementsRepository.deleteAll();
+        assertEquals(0, elasticsearchElementsRepository.count());
     }
 
     @Test
     void searchElementInfos() {
-        var directoryInfos = IndexedESInfos.builder().id(UUID.randomUUID()).name("aDirectory").type(DIRECTORY).owner("admin").parentId(UUID.randomUUID()).subdirectoriesCount(
+        var directoryInfos = IndexedElementsInfos.builder().id(UUID.randomUUID()).name("aDirectory").type(DIRECTORY).owner("admin").parentId(UUID.randomUUID()).subdirectoriesCount(
                 0L).lastModificationDate(Instant.now().truncatedTo(ChronoUnit.SECONDS)).build();
-        var element1Infos = IndexedESInfos.builder().id(UUID.randomUUID()).name("elementName1").type(TYPE_01).owner("admin1").parentId(UUID.randomUUID()).subdirectoriesCount(
+        var element1Infos = IndexedElementsInfos.builder().id(UUID.randomUUID()).name("elementName1").type(TYPE_01).owner("admin1").parentId(UUID.randomUUID()).subdirectoriesCount(
                 0L).lastModificationDate(Instant.now().truncatedTo(ChronoUnit.SECONDS)).build();
-        var element4Infos = IndexedESInfos.builder().id(UUID.randomUUID()).name("elementName4").type(TYPE_04).owner("admin1").parentId(UUID.randomUUID()).subdirectoriesCount(
+        var element4Infos = IndexedElementsInfos.builder().id(UUID.randomUUID()).name("elementName4").type(TYPE_04).owner("admin1").parentId(UUID.randomUUID()).subdirectoriesCount(
                 0L).lastModificationDate(Instant.now().truncatedTo(ChronoUnit.SECONDS)).build();
-        var element2Infos = IndexedESInfos.builder().id(UUID.randomUUID()).name("elementName2").type(TYPE_02).owner("admin").parentId(UUID.randomUUID()).subdirectoriesCount(
+        var element2Infos = IndexedElementsInfos.builder().id(UUID.randomUUID()).name("elementName2").type(TYPE_02).owner("admin").parentId(UUID.randomUUID()).subdirectoriesCount(
                 0L).lastModificationDate(Instant.now().truncatedTo(ChronoUnit.SECONDS)).build();
-        var element3Infos = IndexedESInfos.builder().id(UUID.randomUUID()).name("elementName3").type(TYPE_03).owner("admin").parentId(UUID.randomUUID()).subdirectoriesCount(
+        var element3Infos = IndexedElementsInfos.builder().id(UUID.randomUUID()).name("elementName3").type(TYPE_03).owner("admin").parentId(UUID.randomUUID()).subdirectoriesCount(
                 0L).lastModificationDate(Instant.now().truncatedTo(ChronoUnit.SECONDS)).build();
 
-        List<IndexedESInfos> infos = List.of(directoryInfos, element2Infos, element1Infos, element4Infos, element3Infos);
-        directoryElementInfosRepository.saveAll(infos);
+        List<IndexedElementsInfos> infos = List.of(directoryInfos, element2Infos, element1Infos, element4Infos, element3Infos);
+        elasticsearchElementsRepository.saveAll(infos);
 
-        Set<IndexedESInfos> hits = new HashSet<>(elementSearchService.searchElements("a", "", PageRequest.of(0, 10)).stream().toList());
+        Set<IndexedElementsInfos> hits = new HashSet<>(elementSearchService.searchElements("a", "", PageRequest.of(0, 10)).stream().toList());
         assertEquals(4, hits.size());
         assertTrue(hits.contains(element1Infos));
         assertTrue(hits.contains(element4Infos));
         assertTrue(hits.contains(element2Infos));
         assertTrue(hits.contains(element3Infos));
-        Page<IndexedESInfos> pagedHits = elementSearchService.searchElements("a", "", PageRequest.of(0, 10));
+        Page<IndexedElementsInfos> pagedHits = elementSearchService.searchElements("a", "", PageRequest.of(0, 10));
         assertEquals(4, pagedHits.getTotalElements());
         assertTrue(pagedHits.getContent().contains(element1Infos));
         assertTrue(pagedHits.getContent().contains(element4Infos));
@@ -112,22 +112,22 @@ class ElementSearchServiceTest {
 
     @Test
     void searchPagedElementInfos() {
-        List<IndexedESInfos> elements = new ArrayList<>(20);
+        List<IndexedElementsInfos> elements = new ArrayList<>(20);
         for (int i = 0; i < 20; i++) {
             elements.add(createElements("filter" + i));
         }
-        directoryElementInfosRepository.saveAll(elements);
-        Page<IndexedESInfos> pagedHits = elementSearchService.searchElements("filter", "", PageRequest.of(0, 10));
+        elasticsearchElementsRepository.saveAll(elements);
+        Page<IndexedElementsInfos> pagedHits = elementSearchService.searchElements("filter", "", PageRequest.of(0, 10));
         assertEquals(20, pagedHits.getTotalElements());
         assertEquals(10, pagedHits.getContent().size());
     }
 
     @Test
     void searchSpecialChars() {
-        var studyInfos = IndexedESInfos.builder().id(UUID.randomUUID()).name("s+Ss+ss'sp&pn(n n)ne{e e}et<t t>te|eh-ht.th/hl\\lk[k k]k")
+        var studyInfos = IndexedElementsInfos.builder().id(UUID.randomUUID()).name("s+Ss+ss'sp&pn(n n)ne{e e}et<t t>te|eh-ht.th/hl\\lk[k k]k")
                 .type(TYPE_01).owner("admin1").parentId(UUID.randomUUID())
                 .subdirectoriesCount(0L).lastModificationDate(Instant.now().truncatedTo(ChronoUnit.SECONDS)).build();
-        directoryElementInfosRepository.saveAll(List.of(studyInfos));
+        elasticsearchElementsRepository.saveAll(List.of(studyInfos));
 
         testNameFullAscii("s+S");
         testNameFullAscii("s+s");
@@ -152,18 +152,18 @@ class ElementSearchServiceTest {
         assertEquals(1, elementSearchService.searchElements(pat, "", PageRequest.of(0, 10)).getTotalElements());
     }
 
-    private IndexedESInfos createElements(String name) {
-        return IndexedESInfos.builder().id(UUID.randomUUID()).name(name).type("TYPE_01").owner("admin").parentId(UUID.randomUUID()).subdirectoriesCount(0L).lastModificationDate(
+    private IndexedElementsInfos createElements(String name) {
+        return IndexedElementsInfos.builder().id(UUID.randomUUID()).name(name).type("TYPE_01").owner("admin").parentId(UUID.randomUUID()).subdirectoriesCount(0L).lastModificationDate(
                 Instant.now().truncatedTo(ChronoUnit.SECONDS)).build();
     }
 
-    private IndexedESInfos makeElementDir(String name) {
-        return IndexedESInfos.builder().id(UUID.randomUUID()).name(name).type(DIRECTORY).owner("admin").parentId(UUID.randomUUID()).subdirectoriesCount(0L).lastModificationDate(
+    private IndexedElementsInfos makeElementDir(String name) {
+        return IndexedElementsInfos.builder().id(UUID.randomUUID()).name(name).type(DIRECTORY).owner("admin").parentId(UUID.randomUUID()).subdirectoriesCount(0L).lastModificationDate(
                 Instant.now().truncatedTo(ChronoUnit.SECONDS)).build();
     }
 
-    private IndexedESInfos makeElementFile(String name, UUID parentId) {
-        return IndexedESInfos.builder().id(UUID.randomUUID()).name(name).type(TYPE_01).owner("admin").parentId(parentId).subdirectoriesCount(0L).lastModificationDate(
+    private IndexedElementsInfos makeElementFile(String name, UUID parentId) {
+        return IndexedElementsInfos.builder().id(UUID.randomUUID()).name(name).type(TYPE_01).owner("admin").parentId(parentId).subdirectoriesCount(0L).lastModificationDate(
                 Instant.now().truncatedTo(ChronoUnit.SECONDS)).build();
     }
     /*
@@ -189,8 +189,8 @@ class ElementSearchServiceTest {
             │   └── common_file
             └── file3
      */
-    HashMap<String, IndexedESInfos> createFilesElements() {
-        HashMap<String, IndexedESInfos> allDirs = new HashMap<>();
+    HashMap<String, IndexedElementsInfos> createFilesElements() {
+        HashMap<String, IndexedElementsInfos> allDirs = new HashMap<>();
         allDirs.put("root_directory", makeElementDir("root_directory"));
         allDirs.put("sub_directory1", makeElementDir("sub_directory1"));
         allDirs.put("sub_sub_directory1_1", makeElementDir("sub_sub_directory1_1"));
@@ -213,21 +213,21 @@ class ElementSearchServiceTest {
         var commonFile5 = makeElementFile("common_file", allDirs.get("sub_sub_directory3_1").getId());
         var commonFile6 = makeElementFile("common_file", allDirs.get("sub_sub_directory3_2").getId());
 
-        directoryElementInfosRepository.saveAll(allDirs.values().stream().toList());
-        List<IndexedESInfos> infos = List.of(
+        elasticsearchElementsRepository.saveAll(allDirs.values().stream().toList());
+        List<IndexedElementsInfos> infos = List.of(
                 file1, file2, file3,
                 commonFile1, commonFile2, commonFile3, commonFile4, commonFile5, commonFile6);
 
-        directoryElementInfosRepository.saveAll(infos);
+        elasticsearchElementsRepository.saveAll(infos);
 
         return allDirs;
     }
 
     @Test
     void testExactMatchFromSubDirectory() {
-        Map<String, IndexedESInfos> allDirs = createFilesElements();
+        Map<String, IndexedElementsInfos> allDirs = createFilesElements();
         UUID currentDirUuid = allDirs.get("sub_sub_directory1_2").getId();
-        List<IndexedESInfos> hitsCommunFile = elementSearchService.searchElements("common_file", currentDirUuid.toString(), PageRequest.of(0, 10)).stream().toList();
+        List<IndexedElementsInfos> hitsCommunFile = elementSearchService.searchElements("common_file", currentDirUuid.toString(), PageRequest.of(0, 10)).stream().toList();
         assertEquals(6, hitsCommunFile.size());
         assertEquals(currentDirUuid, hitsCommunFile.getFirst().getParentId()); // we get first the element in the current directory
         assertEquals("common_file", hitsCommunFile.getFirst().getName());
@@ -242,9 +242,9 @@ class ElementSearchServiceTest {
 
     @Test
     void testExactMatchFromOtherDirectory() {
-        Map<String, IndexedESInfos> allDirs = createFilesElements();
+        Map<String, IndexedElementsInfos> allDirs = createFilesElements();
         UUID currentDirUuid = allDirs.get("sub_sub_directory1_2").getId();
-        List<IndexedESInfos> hits = elementSearchService.searchElements("file3", currentDirUuid.toString(), PageRequest.of(0, 10)).stream().toList();
+        List<IndexedElementsInfos> hits = elementSearchService.searchElements("file3", currentDirUuid.toString(), PageRequest.of(0, 10)).stream().toList();
         assertEquals(1, hits.size());
         assertEquals(allDirs.get("sub_directory3").getId(), hits.getFirst().getParentId());
         assertEquals("file3", hits.getFirst().getName());
@@ -266,17 +266,17 @@ class ElementSearchServiceTest {
      */
     @Test
     void testExactMatchingParentDirectory() { // when a file is in a sub directory of the current directory
-        Map<String, IndexedESInfos> allDirs = createFilesElements();
+        Map<String, IndexedElementsInfos> allDirs = createFilesElements();
         UUID currentDirUuid = allDirs.get("sub_directory2").getId();
         var newFile1 = makeElementFile("new-file", allDirs.get("sub_directory2").getId());
         var newFile2 = makeElementFile("new-file", allDirs.get("sub_sub_directory2_2").getId());
         var newFile3 = makeElementFile("new-file", allDirs.get("sub_sub_directory3_1").getId());
-        directoryElementInfosRepository.saveAll(List.of(newFile1, newFile2, newFile3));
+        elasticsearchElementsRepository.saveAll(List.of(newFile1, newFile2, newFile3));
 
         //we want to have the files in the current directory if any
         // then the files in the path of the current directory (sub directories and parent directories)
         // then the files in the other directories
-        List<IndexedESInfos> hitsFile = elementSearchService.searchElements("new-file", currentDirUuid.toString(), PageRequest.of(0, 10)).stream().toList();
+        List<IndexedElementsInfos> hitsFile = elementSearchService.searchElements("new-file", currentDirUuid.toString(), PageRequest.of(0, 10)).stream().toList();
         assertEquals(3, hitsFile.size());
         assertEquals(newFile1, hitsFile.get(0));
         assertEquals(newFile2, hitsFile.get(1));
@@ -285,9 +285,9 @@ class ElementSearchServiceTest {
 
     @Test
     void testPartialMatchFromSubDirectory() {
-        HashMap<String, IndexedESInfos> allDirs = createFilesElements();
+        HashMap<String, IndexedElementsInfos> allDirs = createFilesElements();
         UUID currentDirUuid = allDirs.get("sub_sub_directory1_2").getId();
-        List<IndexedESInfos> hitsFile = elementSearchService.searchElements("file", currentDirUuid.toString(), PageRequest.of(0, 10)).stream().toList();
+        List<IndexedElementsInfos> hitsFile = elementSearchService.searchElements("file", currentDirUuid.toString(), PageRequest.of(0, 10)).stream().toList();
         assertEquals(9, hitsFile.size());
         assertEquals(currentDirUuid, hitsFile.get(0).getParentId()); // we get first the elements in the current directory
         assertEquals("common_file", hitsFile.get(0).getName());
@@ -296,14 +296,14 @@ class ElementSearchServiceTest {
 
     @Test
     void testExactMatchInCurrentDir() {
-        Map<String, IndexedESInfos> allDirs = createFilesElements();
+        Map<String, IndexedElementsInfos> allDirs = createFilesElements();
         UUID currentDirUuid = allDirs.get("sub_sub_directory1_2").getId();
         String fileName = "new-file";
         var newFile = makeElementFile(fileName, allDirs.get("sub_sub_directory1_2").getId());
         var newFile1 = makeElementFile(fileName + "1", allDirs.get("sub_sub_directory1_2").getId());
         var newFile2 = makeElementFile("1" + fileName + "2", allDirs.get("sub_sub_directory1_2").getId());
-        directoryElementInfosRepository.saveAll(List.of(newFile, newFile2, newFile1));
-        List<IndexedESInfos> hitsFile = elementSearchService.searchElements(fileName, currentDirUuid.toString(), PageRequest.of(0, 10)).stream().toList();
+        elasticsearchElementsRepository.saveAll(List.of(newFile, newFile2, newFile1));
+        List<IndexedElementsInfos> hitsFile = elementSearchService.searchElements(fileName, currentDirUuid.toString(), PageRequest.of(0, 10)).stream().toList();
         assertEquals(3, hitsFile.size());
         assertEquals(fileName, hitsFile.get(0).getName());
         assertEquals(fileName + "1", hitsFile.get(1).getName());
@@ -323,18 +323,18 @@ class ElementSearchServiceTest {
    */
     @Test
     void testTermStartByUserInput() { // when a file start with search term
-        Map<String, IndexedESInfos> allDirs = createFilesElements();
+        Map<String, IndexedElementsInfos> allDirs = createFilesElements();
         UUID currentDirUuid = allDirs.get("sub_directory2").getId();
         var anewFile1 = makeElementFile("anew-file", allDirs.get("sub_directory2").getId());
         var newFile2 = makeElementFile("new-file-Ok", allDirs.get("sub_directory2").getId());
         var bNewFile = makeElementFile("bnew-filebbbb", allDirs.get("sub_directory2").getId());
         var testNewFile = makeElementFile("test-new-file", allDirs.get("sub_directory2").getId());
-        directoryElementInfosRepository.saveAll(List.of(bNewFile, newFile2, anewFile1, testNewFile));
+        elasticsearchElementsRepository.saveAll(List.of(bNewFile, newFile2, anewFile1, testNewFile));
 
         //we want to have the files in the current directory if any
         // then the files in the path of the current directory (sub directories and parent directories)
         // then the files in the other directories
-        List<IndexedESInfos> hitsFile = elementSearchService.searchElements("new-file", currentDirUuid.toString(), PageRequest.of(0, 10)).stream().toList();
+        List<IndexedElementsInfos> hitsFile = elementSearchService.searchElements("new-file", currentDirUuid.toString(), PageRequest.of(0, 10)).stream().toList();
         assertEquals(4, hitsFile.size());
         assertEquals(newFile2, hitsFile.get(0));
         assertEquals(bNewFile, hitsFile.get(1));

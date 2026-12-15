@@ -7,10 +7,10 @@
 package org.gridsuite.explore.server;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import org.gridsuite.explore.server.dto.elasticsearch.IndexedESInfos;
+import org.gridsuite.explore.server.dto.elasticsearch.IndexedElementsInfos;
 import org.gridsuite.explore.server.dto.indexation.ElementIndexationInfos;
 import org.gridsuite.explore.server.dto.indexation.ElementsIndexationUpdate;
-import org.gridsuite.explore.server.elasticsearch.DirectoryElementInfosRepository;
+import org.gridsuite.explore.server.elasticsearch.ElasticsearchElementsRepository;
 import org.gridsuite.explore.server.services.ElementSearchService;
 import org.gridsuite.explore.server.services.modification.NetworkModificationRestService;
 import org.junit.jupiter.api.BeforeEach;
@@ -50,7 +50,7 @@ class ElementIndexationTest {
     private ObjectMapper objectMapper;
 
     @Autowired
-    private DirectoryElementInfosRepository directoryElementInfosRepository;
+    private ElasticsearchElementsRepository elasticsearchElementsRepository;
 
     @Autowired
     private ElementSearchService elementSearchService;
@@ -60,7 +60,7 @@ class ElementIndexationTest {
 
     @BeforeEach
     void setUp() {
-        directoryElementInfosRepository.deleteAll();
+        elasticsearchElementsRepository.deleteAll();
     }
 
     @Test
@@ -82,8 +82,8 @@ class ElementIndexationTest {
         assertEquals("study", getIndexedElement(studyUuid).getName());
 
         // the name of the modification is overridden by the network-modification-server one
-        IndexedESInfos indexedModification = getIndexedElement(modificationUuid);
-        assertEquals(IndexedESInfos.builder()
+        IndexedElementsInfos indexedModification = getIndexedElement(modificationUuid);
+        assertEquals(IndexedElementsInfos.builder()
                 .id(modificationUuid)
                 .name("my modification")
                 .parentId(DIRECTORY_UUID)
@@ -98,20 +98,20 @@ class ElementIndexationTest {
 
         // so it can be found by its name
         assertEquals(List.of(modificationUuid), elementSearchService.searchElements("modif", "", PageRequest.of(0, 10))
-            .map(IndexedESInfos::getId).toList());
+            .map(IndexedElementsInfos::getId).toList());
 
         sendIndexation(new ElementsIndexationUpdate(List.of(), List.of(modificationUuid, studyUuid)));
-        assertTrue(directoryElementInfosRepository.findById(modificationUuid).isEmpty());
-        assertTrue(directoryElementInfosRepository.findById(studyUuid).isEmpty());
-        assertEquals(1, directoryElementInfosRepository.count());
+        assertTrue(elasticsearchElementsRepository.findById(modificationUuid).isEmpty());
+        assertTrue(elasticsearchElementsRepository.findById(studyUuid).isEmpty());
+        assertEquals(1, elasticsearchElementsRepository.count());
     }
 
     private void sendIndexation(ElementsIndexationUpdate elementsIndexationUpdate) throws Exception {
         input.send(MessageBuilder.withPayload(objectMapper.writeValueAsString(elementsIndexationUpdate)).build(), ELEMENTS_INDEXATION_DESTINATION);
     }
 
-    private IndexedESInfos getIndexedElement(UUID uuid) {
-        return directoryElementInfosRepository.findById(uuid).orElseThrow(() -> new AssertionError("element " + uuid + " should be indexed"));
+    private IndexedElementsInfos getIndexedElement(UUID uuid) {
+        return elasticsearchElementsRepository.findById(uuid).orElseThrow(() -> new AssertionError("element " + uuid + " should be indexed"));
     }
 
     private static ElementIndexationInfos elementInfos(UUID uuid, String name, String type, List<UUID> pathUuid, List<String> pathName) {

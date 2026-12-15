@@ -9,7 +9,7 @@ package org.gridsuite.explore.server.services;
 import co.elastic.clients.elasticsearch._types.query_dsl.*;
 import lombok.Getter;
 import lombok.NonNull;
-import org.gridsuite.explore.server.dto.elasticsearch.IndexedESInfos;
+import org.gridsuite.explore.server.dto.elasticsearch.IndexedElementsInfos;
 import org.gridsuite.explore.server.elasticsearch.ESConfig;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
@@ -43,13 +43,13 @@ public class ElementSearchService {
 
     @Value(ESConfig.DIRECTORY_ELEMENT_INFOS_INDEX_NAME)
     @Getter
-    private String directoryElementsIndexName;
+    private String indexedElementsIndexName;
 
     public ElementSearchService(ElasticsearchOperations elasticsearchOperations) {
         this.elasticsearchOperations = elasticsearchOperations;
     }
 
-    public Page<IndexedESInfos> searchElements(@NonNull String userInput, String currentDirectoryUuid, Pageable pageable) {
+    public Page<IndexedElementsInfos> searchElements(@NonNull String userInput, String currentDirectoryUuid, Pageable pageable) {
         float defaultBoostValue = 1.0f;
 
         // We don't want to show the directories
@@ -103,7 +103,7 @@ public class ElementSearchService {
                 .build();
 
         return searchHitsToPage(
-                elasticsearchOperations.search(nativeQuery, IndexedESInfos.class),
+                elasticsearchOperations.search(nativeQuery, IndexedElementsInfos.class),
                 pageable
         );
     }
@@ -121,7 +121,7 @@ public class ElementSearchService {
         return sb.toString();
     }
 
-    public Page<IndexedESInfos> searchElements(@NonNull String userInput, String directoryUuid) {
+    public Page<IndexedElementsInfos> searchElements(@NonNull String userInput, String directoryUuid) {
         Pageable pageRequest = PageRequest.of(0, ES_PAGE_MAX_SIZE);
         return searchElements(userInput, directoryUuid, pageRequest);
     }

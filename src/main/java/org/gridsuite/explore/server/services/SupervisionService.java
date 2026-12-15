@@ -6,9 +6,8 @@
  */
 package org.gridsuite.explore.server.services;
 
-import org.apache.http.HttpHost;
-import org.gridsuite.explore.server.dto.elasticsearch.IndexedESInfos;
-import org.gridsuite.explore.server.elasticsearch.DirectoryElementInfosRepository;
+import org.gridsuite.explore.server.dto.elasticsearch.IndexedElementsInfos;
+import org.gridsuite.explore.server.elasticsearch.ElasticsearchElementsRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.data.elasticsearch.core.ElasticsearchOperations;
@@ -32,10 +31,8 @@ public class SupervisionService {
     private final ExploreService exploreService;
     private final String directoryServerBaseUri;
     private final RestClient restClient;
-    private final ElementSearchService elementSearchService;
-    private final DirectoryElementInfosRepository directoryElementInfosRepository;
+    private final ElasticsearchElementsRepository elasticsearchElementsRepository;
     private final ElasticsearchOperations elasticsearchOperations;
-    private final org.elasticsearch.client.RestClient elasticsearchRestClient;
 
     private static final String DIRECTORY_SERVER_API_VERSION = "v1";
     private static final String DELIMITER = "/";
@@ -47,17 +44,13 @@ public class SupervisionService {
     public SupervisionService(ExploreService exploreService,
                               RestClient restClient,
                               RemoteServicesProperties remoteServicesProperties,
-                              ElementSearchService elementSearchService,
-                              DirectoryElementInfosRepository directoryElementInfosRepository,
-                              ElasticsearchOperations elasticsearchOperations,
-                              org.elasticsearch.client.RestClient elasticsearchRestClient) {
+                              ElasticsearchElementsRepository elasticsearchElementsRepository,
+                              ElasticsearchOperations elasticsearchOperations) {
         this.exploreService = exploreService;
         this.directoryServerBaseUri = remoteServicesProperties.getServiceUri("directory-server");
         this.restClient = restClient;
-        this.elementSearchService = elementSearchService;
-        this.directoryElementInfosRepository = directoryElementInfosRepository;
+        this.elasticsearchElementsRepository = elasticsearchElementsRepository;
         this.elasticsearchOperations = elasticsearchOperations;
-        this.elasticsearchRestClient = elasticsearchRestClient;
     }
 
     public void deleteElements(List<UUID> uuids) {
@@ -88,27 +81,22 @@ public class SupervisionService {
             .toBodilessEntity();
     }
 
-    // TODO : vérifier tout ça : directory server SupervisionService fonctionnait différemment
-    public String getElasticsearchHost() {
-        HttpHost elasticsearchHost = elasticsearchRestClient.getNodes().getFirst().getHost();
-        return elasticsearchHost.getHostName() + ":" + elasticsearchHost.getPort();
-    }
-
-    public String getElementsIndexName() {
-        return elementSearchService.getDirectoryElementsIndexName();
-    }
-
     public long getIndexedElementsCount() {
-        return directoryElementInfosRepository.count();
+        return elasticsearchElementsRepository.count();
     }
 
     public void recreateElementsIndex() {
-        IndexOperations indexOperations = elasticsearchOperations.indexOps(IndexedESInfos.class);
-        if (!indexOperations.delete()) {
-            throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "Failed to delete elements ElasticSearch index");
+        IndexOperations indexOperations = elasticsearchOperations.indexOps(IndexedElementsInfos.class);
+        boolean isDeleted = indexOperations.delete();
+        if (!isDeleted) {
+            throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR,
+                    "Failed to delete elements ElasticSearch index");
         }
-        if (!indexOperations.createWithMapping()) {
-            throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "Failed to create elements ElasticSearch index");
+
+        boolean isCreated = indexOperations.createWithMapping();
+        if (!isCreated) {
+            throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR,
+                    "Failed to create elements ElasticSearch index");
         }
     }
 

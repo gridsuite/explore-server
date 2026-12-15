@@ -21,8 +21,8 @@ import okhttp3.Headers;
 import okhttp3.HttpUrl;
 import okio.ByteString;
 import org.gridsuite.explore.server.dto.*;
-import org.gridsuite.explore.server.dto.elasticsearch.IndexedESInfos;
-import org.gridsuite.explore.server.elasticsearch.DirectoryElementInfosRepository;
+import org.gridsuite.explore.server.dto.elasticsearch.IndexedElementsInfos;
+import org.gridsuite.explore.server.elasticsearch.ElasticsearchElementsRepository;
 import org.gridsuite.explore.server.services.*;
 import org.gridsuite.explore.server.services.cases.CaseRestService;
 import org.gridsuite.explore.server.services.contingency.ContingencyListRestService;
@@ -196,7 +196,7 @@ class ExploreTest {
     @Autowired
     private ObjectMapper mapper;
     @Autowired
-    private DirectoryElementInfosRepository directoryElementInfosRepository;
+    private ElasticsearchElementsRepository elasticsearchElementsRepository;
     @Autowired
     private UserAdminService userAdminService;
     @Autowired
@@ -1698,13 +1698,13 @@ class ExploreTest {
     @Test
     void testSearchElement() throws Exception {
         // the search is done in the elements index, without calling the directory-server
-        directoryElementInfosRepository.deleteAll();
+        elasticsearchElementsRepository.deleteAll();
         UUID searchedElementUuid = UUID.randomUUID();
         UUID parentUuid = UUID.randomUUID();
-        directoryElementInfosRepository.saveAll(List.of(
-            IndexedESInfos.builder().id(searchedElementUuid).name("searchedElement").type("STUDY").owner(USER1).parentId(parentUuid)
+        elasticsearchElementsRepository.saveAll(List.of(
+            IndexedElementsInfos.builder().id(searchedElementUuid).name("searchedElement").type("STUDY").owner(USER1).parentId(parentUuid)
                 .lastModificationDate(Instant.now()).pathUuid(List.of(parentUuid)).pathName(List.of("parent")).build(),
-            IndexedESInfos.builder().id(UUID.randomUUID()).name("otherElement").type("STUDY").owner(USER1).parentId(parentUuid)
+            IndexedElementsInfos.builder().id(UUID.randomUUID()).name("otherElement").type("STUDY").owner(USER1).parentId(parentUuid)
                 .lastModificationDate(Instant.now()).pathUuid(List.of(parentUuid)).pathName(List.of("parent")).build()));
 
         MvcResult result = mockMvc.perform(get("/v1/explore/directories/elements/indexation-infos?userInput=searched&directoryUuid=" + parentUuid))
@@ -1714,7 +1714,7 @@ class ExploreTest {
         assertEquals(1, foundElements.size());
         assertEquals(searchedElementUuid.toString(), foundElements.get(0).get("id").asText());
         assertEquals(List.of("parent"), mapper.convertValue(foundElements.get(0).get("pathName"), new TypeReference<List<String>>() { }));
-        directoryElementInfosRepository.deleteAll();
+        elasticsearchElementsRepository.deleteAll();
     }
 
     @Test

@@ -18,8 +18,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class ExploreBusinessErrorCodeTest {
 
     @ParameterizedTest
-    // TODO: DIRECTORY_ELEMENT_NAME_CONFLICT uses the "directory." prefix, to be confirmed with the team
-    @EnumSource(value = ExploreBusinessErrorCode.class, names = "DIRECTORY_ELEMENT_NAME_CONFLICT", mode = EnumSource.Mode.EXCLUDE)
+    @EnumSource(ExploreBusinessErrorCode.class)
     void valueStartsWithExplore(ExploreBusinessErrorCode code) {
         assertThat(code.value()).startsWith("explore.");
     }

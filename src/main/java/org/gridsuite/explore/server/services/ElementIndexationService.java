@@ -6,10 +6,10 @@
  */
 package org.gridsuite.explore.server.services;
 
-import org.gridsuite.explore.server.dto.elasticsearch.IndexedESInfos;
+import org.gridsuite.explore.server.dto.elasticsearch.IndexedElementsInfos;
 import org.gridsuite.explore.server.dto.indexation.ElementIndexationInfos;
 import org.gridsuite.explore.server.dto.indexation.ElementsIndexationUpdate;
-import org.gridsuite.explore.server.elasticsearch.DirectoryElementInfosRepository;
+import org.gridsuite.explore.server.elasticsearch.ElasticsearchElementsRepository;
 import org.springframework.stereotype.Service;
 
 import java.util.*;
@@ -23,23 +23,23 @@ import java.util.stream.Collectors;
 @Service
 public class ElementIndexationService {
 
-    private final DirectoryElementInfosRepository directoryElementInfosRepository;
+    private final ElasticsearchElementsRepository elasticsearchElementsRepository;
 
     private final ExploreService exploreService;
 
-    public ElementIndexationService(DirectoryElementInfosRepository directoryElementInfosRepository, ExploreService exploreService) {
-        this.directoryElementInfosRepository = directoryElementInfosRepository;
+    public ElementIndexationService(ElasticsearchElementsRepository elasticsearchElementsRepository, ExploreService exploreService) {
+        this.elasticsearchElementsRepository = elasticsearchElementsRepository;
         this.exploreService = exploreService;
     }
 
     public void updateIndex(ElementsIndexationUpdate elementsIndexationUpdate) {
         List<ElementIndexationInfos> elementsToIndex = elementsIndexationUpdate.elementsToIndex();
         if (elementsToIndex != null && !elementsToIndex.isEmpty()) {
-            directoryElementInfosRepository.saveAll(toIndexedElements(elementsToIndex));
+            elasticsearchElementsRepository.saveAll(toIndexedElements(elementsToIndex));
         }
         List<UUID> elementsUuidsToDelete = elementsIndexationUpdate.elementsUuidsToDelete();
         if (elementsUuidsToDelete != null && !elementsUuidsToDelete.isEmpty()) {
-            directoryElementInfosRepository.deleteAllById(elementsUuidsToDelete);
+            elasticsearchElementsRepository.deleteAllById(elementsUuidsToDelete);
         }
     }
 
@@ -50,22 +50,22 @@ public class ElementIndexationService {
      * @param elements indexed elements from directory server, before explore server override
      * @return overriden elements, ready to be indexed
      */
-    private List<IndexedESInfos> toIndexedElements(List<ElementIndexationInfos> elements) {
+    private List<IndexedElementsInfos> toIndexedElements(List<ElementIndexationInfos> elements) {
         // group the DTOs by type to optimize the override
-        Map<String, List<IndexedESInfos>> indexedInfosByType = elements.stream()
+        Map<String, List<IndexedElementsInfos>> indexedInfosByType = elements.stream()
                 .map(ElementIndexationService::toIndexedElement)
-                .collect(Collectors.groupingBy(IndexedESInfos::getType));
+                .collect(Collectors.groupingBy(IndexedElementsInfos::getType));
 
-        List<IndexedESInfos> indexedESInfos = new ArrayList<>();
+        List<IndexedElementsInfos> indexedElementsInfos = new ArrayList<>();
         indexedInfosByType.forEach((elementType, indexedInfos) ->
-                indexedESInfos.addAll(exploreService.getElementService(elementType).overrideIndexedInfos(indexedInfos))
+                indexedElementsInfos.addAll(exploreService.getElementService(elementType).overrideIndexedInfos(indexedInfos))
         );
 
-        return indexedESInfos;
+        return indexedElementsInfos;
     }
 
-    private static IndexedESInfos toIndexedElement(ElementIndexationInfos element) {
-        return IndexedESInfos.builder()
+    private static IndexedElementsInfos toIndexedElement(ElementIndexationInfos element) {
+        return IndexedElementsInfos.builder()
                 .id(element.id())
                 .name(element.name())
                 .parentId(element.parentId())

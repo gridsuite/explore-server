@@ -1,8 +1,8 @@
 package org.gridsuite.explore.server;
 
 import org.gridsuite.explore.server.dto.ElementAttributes;
-import org.gridsuite.explore.server.dto.elasticsearch.IndexedESInfos;
-import org.gridsuite.explore.server.elasticsearch.DirectoryElementInfosRepository;
+import org.gridsuite.explore.server.dto.elasticsearch.IndexedElementsInfos;
+import org.gridsuite.explore.server.elasticsearch.ElasticsearchElementsRepository;
 import org.gridsuite.explore.server.services.ExploreService;
 import org.gridsuite.explore.server.services.SupervisionService;
 import org.gridsuite.explore.server.services.directory.DirectoryService;
@@ -43,7 +43,7 @@ class SupervisionTest {
     private RestClient restClient;
 
     @MockitoBean
-    private DirectoryElementInfosRepository directoryElementInfosRepository;
+    private ElasticsearchElementsRepository elasticsearchElementsRepository;
 
     @MockitoBean
     private ElasticsearchOperations elasticsearchOperations;
@@ -80,21 +80,15 @@ class SupervisionTest {
     }
 
     @Test
-    void testGetElementsIndexNameAndElasticsearchHost() {
-        assertEquals("directory-elements", supervisionService.getElementsIndexName());
-        assertTrue(supervisionService.getElasticsearchHost().matches(".+:\\d+"));
-    }
-
-    @Test
     void testGetElementInfosCount() {
-        when(directoryElementInfosRepository.count()).thenReturn(4L);
+        when(elasticsearchElementsRepository.count()).thenReturn(4L);
         assertEquals(4, supervisionService.getIndexedElementsCount());
-        verify(directoryElementInfosRepository, times(1)).count();
+        verify(elasticsearchElementsRepository, times(1)).count();
     }
 
     @Test
     void testRecreateIndexThrowsExceptionWhenDeleteFails() {
-        when(elasticsearchOperations.indexOps(IndexedESInfos.class)).thenReturn(indexOperations);
+        when(elasticsearchOperations.indexOps(IndexedElementsInfos.class)).thenReturn(indexOperations);
         when(indexOperations.delete()).thenReturn(false);
 
         ResponseStatusException exception = assertThrows(ResponseStatusException.class, () -> {
@@ -103,14 +97,14 @@ class SupervisionTest {
 
         assertEquals(HttpStatus.INTERNAL_SERVER_ERROR, exception.getStatusCode());
         assertEquals("Failed to delete elements ElasticSearch index", exception.getReason());
-        verify(elasticsearchOperations, times(1)).indexOps(IndexedESInfos.class);
+        verify(elasticsearchOperations, times(1)).indexOps(IndexedElementsInfos.class);
         verify(indexOperations, times(1)).delete();
         verify(indexOperations, never()).createWithMapping();
     }
 
     @Test
     void testRecreateIndexThrowsExceptionWhenCreateFails() {
-        when(elasticsearchOperations.indexOps(IndexedESInfos.class)).thenReturn(indexOperations);
+        when(elasticsearchOperations.indexOps(IndexedElementsInfos.class)).thenReturn(indexOperations);
         when(indexOperations.delete()).thenReturn(true);
         when(indexOperations.createWithMapping()).thenReturn(false);
 
@@ -120,20 +114,20 @@ class SupervisionTest {
 
         assertEquals(HttpStatus.INTERNAL_SERVER_ERROR, exception.getStatusCode());
         assertEquals("Failed to create elements ElasticSearch index", exception.getReason());
-        verify(elasticsearchOperations, times(1)).indexOps(IndexedESInfos.class);
+        verify(elasticsearchOperations, times(1)).indexOps(IndexedElementsInfos.class);
         verify(indexOperations, times(1)).delete();
         verify(indexOperations, times(1)).createWithMapping();
     }
 
     @Test
     void recreateIndexSuccess() {
-        when(elasticsearchOperations.indexOps(IndexedESInfos.class)).thenReturn(indexOperations);
+        when(elasticsearchOperations.indexOps(IndexedElementsInfos.class)).thenReturn(indexOperations);
         when(indexOperations.delete()).thenReturn(true);
         when(indexOperations.createWithMapping()).thenReturn(true);
 
         supervisionService.recreateElementsIndex();
 
-        verify(elasticsearchOperations, times(1)).indexOps(IndexedESInfos.class);
+        verify(elasticsearchOperations, times(1)).indexOps(IndexedElementsInfos.class);
         verify(indexOperations, times(1)).delete();
         verify(indexOperations, times(1)).createWithMapping();
     }
@@ -149,7 +143,7 @@ class SupervisionTest {
     void verifyNoMoreInteractionsMocks() {
         verifyNoMoreInteractions(restClient);
         verifyNoMoreInteractions(directoryService);
-        verifyNoMoreInteractions(directoryElementInfosRepository);
+        verifyNoMoreInteractions(elasticsearchElementsRepository);
         verifyNoMoreInteractions(elasticsearchOperations);
         verifyNoMoreInteractions(indexOperations);
     }

@@ -33,7 +33,7 @@ import java.util.UUID;
 @Document(indexName = ESConfig.DIRECTORY_ELEMENT_INFOS_INDEX_NAME)
 @Setting(settingPath = "elasticsearch_settings.json")
 @TypeAlias(value = "DirectoryElementInfos")
-public class IndexedESInfos {
+public class IndexedElementsInfos {
     @Id
     private UUID id;
 
