@@ -8,6 +8,7 @@ package org.gridsuite.explore.server.services;
 
 import org.gridsuite.explore.server.dto.DirectoryElementType;
 import org.gridsuite.explore.server.dto.ElementAttributes;
+import org.gridsuite.explore.server.dto.elasticsearch.IndexedESInfos;
 import org.gridsuite.explore.server.services.directory.DirectoryRestService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -61,6 +62,11 @@ public abstract class AbstractElementService {
 
     // by default there are no overriden elements : we just return the basic directory elements
     public List<ElementAttributes> overrideElementsAttributes(List<ElementAttributes> elementAttributes) {
+        return elementAttributes;
+    }
+
+    // by default there are no overriden indexed data : we just return the basic directory indexed data
+    public List<IndexedESInfos> overrideIndexedInfos(List<IndexedESInfos> elementAttributes) {
         return elementAttributes;
     }
 

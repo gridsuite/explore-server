@@ -6,8 +6,6 @@
  */
 package org.gridsuite.explore.server.services;
 
-import lombok.extern.slf4j.Slf4j;
-import org.gridsuite.explore.server.dto.ElementAttributes;
 import org.gridsuite.explore.server.dto.elasticsearch.IndexedESInfos;
 import org.gridsuite.explore.server.dto.indexation.ElementIndexationInfos;
 import org.gridsuite.explore.server.dto.indexation.ElementsIndexationUpdate;
@@ -19,18 +17,11 @@ import java.util.stream.Collectors;
 
 /**
  * Maintains the directory elements index from the changes published by the directory-server.
- * <p>
- * Before indexation, the directory data of the elements are overridden by the data held by the server of their type
- * when those data are not stored in the directory-server (ex : the name of a MODIFICATION).
  *
  * @author Mathieu Deharbe <mathieu.deharbe at rte-france.com>
  */
-@Slf4j
 @Service
 public class ElementIndexationService {
-
-    // limits the size of the requests sent to the servers holding the overriding data (the uuids are sent in the url)
-    static final int OVERRIDE_PARTITION_SIZE = 100;
 
     private final DirectoryElementInfosRepository directoryElementInfosRepository;
 
@@ -52,22 +43,31 @@ public class ElementIndexationService {
         }
     }
 
+    /**
+     * Before indexation, some of the directory data of the elements are overridden by the data held by the server of their type
+     * when those data are not stored in the directory-server
+     *
+     * @param elements indexed elements from directory server, before explore server override
+     * @return overriden elements, ready to be indexed
+     */
     private List<IndexedESInfos> toIndexedElements(List<ElementIndexationInfos> elements) {
-        // TODO : ici faire un truc utilisant les element servcies et le polymorphisme pour pouvoir potentiellement overrider plus que le nom
-        Map<UUID, String> overriddenNames = new HashMap<>();
-        elements.stream()
-                .collect(Collectors.groupingBy(ElementIndexationInfos::type))
-                .forEach((type, elementsOfType) -> overriddenNames.putAll(getOverriddenNames(type, elementsOfType)));
+        // group the DTOs by type to optimize the override
+        Map<String, List<IndexedESInfos>> indexedInfosByType = elements.stream()
+                .map(ElementIndexationService::toIndexedElement)
+                .collect(Collectors.groupingBy(IndexedESInfos::getType));
 
-        return elements.stream()
-                .map(element -> toIndexedElement(element, overriddenNames.getOrDefault(element.id(), element.name())))
-                .toList();
+        List<IndexedESInfos> indexedESInfos = new ArrayList<>();
+        indexedInfosByType.forEach((elementType, indexedInfos) ->
+                indexedESInfos.addAll(exploreService.getElementService(elementType).overrideIndexedInfos(indexedInfos))
+        );
+
+        return indexedESInfos;
     }
 
-    private static IndexedESInfos toIndexedElement(ElementIndexationInfos element, String name) {
+    private static IndexedESInfos toIndexedElement(ElementIndexationInfos element) {
         return IndexedESInfos.builder()
                 .id(element.id())
-                .name(name)
+                .name(element.name())
                 .parentId(element.parentId())
                 .type(element.type())
                 .owner(element.owner())
@@ -75,42 +75,5 @@ public class ElementIndexationService {
                 .pathUuid(element.pathUuid())
                 .pathName(element.pathName())
                 .build();
-    }
-
-    /**
-     * TODO : tout ça est très spécifique... -> ça devrait être plus générique, pas spécialement sur le name et via polymrphisme
-     * @return the names of the elements overridden by the server of their type, indexed by element uuid
-     */
-    private Map<UUID, String> getOverriddenNames(String type, List<ElementIndexationInfos> elements) {
-        AbstractElementService elementService = getElementService(type);
-        if (elementService == null) {
-            return Map.of();
-        }
-        Map<UUID, String> overriddenNames = new HashMap<>();
-        for (int i = 0; i < elements.size(); i += OVERRIDE_PARTITION_SIZE) {
-            List<ElementIndexationInfos> partition = elements.subList(i, Math.min(i + OVERRIDE_PARTITION_SIZE, elements.size()));
-            try {
-                List<ElementAttributes> elementsAttributes = partition.stream()
-                        .map(element -> new ElementAttributes(element.id(), element.name(), element.type(), element.owner(), 0L, null))
-                        .collect(Collectors.toList());
-                elementService.overrideElementsAttributes(elementsAttributes).stream()
-                        .filter(elementAttributes -> elementAttributes.getElementName() != null)
-                        .forEach(elementAttributes -> overriddenNames.put(elementAttributes.getElementUuid(), elementAttributes.getElementName()));
-            } catch (Exception e) {
-                // the structural changes (path, parent...) must be indexed anyway : the elements are indexed with their directory data
-                log.error("Failed to override the directory data of {} elements of type {} : they are indexed with their directory data",
-                        partition.size(), type, e);
-            }
-        }
-        return overriddenNames;
-    }
-
-    private AbstractElementService getElementService(String type) {
-        try {
-            return exploreService.getElementService(type);
-        } catch (IllegalArgumentException e) {
-            // type unknown by the explore-server : nothing to override
-            return null;
-        }
     }
 }

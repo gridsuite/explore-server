@@ -8,6 +8,7 @@ package org.gridsuite.explore.server.services.modification;
 
 import org.gridsuite.explore.server.dto.DirectoryElementType;
 import org.gridsuite.explore.server.dto.ElementAttributes;
+import org.gridsuite.explore.server.dto.elasticsearch.IndexedESInfos;
 import org.gridsuite.explore.server.services.AbstractElementService;
 import org.gridsuite.explore.server.services.NotificationService;
 import org.gridsuite.explore.server.services.directory.DirectoryRestService;
@@ -83,6 +84,13 @@ public class NetworkModificationService extends AbstractElementService {
                 .collect(Collectors.toMap(
                         metadata -> UUID.fromString(metadata.get("id").toString()),
                         metadata -> metadata.get(NetworkModificationRestService.NAME).toString()));
+    }
+
+    @Override
+    public List<IndexedESInfos> overrideIndexedInfos(List<IndexedESInfos> elementAttributes) {
+        Map<UUID, String> namesByIds = getNames(elementAttributes.stream().map(IndexedESInfos::getId).toList());
+        elementAttributes.forEach(indexedESInfos -> indexedESInfos.setName(namesByIds.get(indexedESInfos.getId())));
+        return elementAttributes;
     }
 
     @Override
