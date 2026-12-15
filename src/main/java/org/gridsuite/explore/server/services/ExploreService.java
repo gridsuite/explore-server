@@ -8,10 +8,8 @@ package org.gridsuite.explore.server.services;
 
 import com.powsybl.ws.commons.security.PermissionType;
 import jakarta.annotation.Nullable;
-import lombok.NonNull;
 import org.apache.commons.lang3.StringUtils;
 import org.gridsuite.explore.server.dto.*;
-import org.gridsuite.explore.server.dto.elasticsearch.IndexedESInfos;
 import org.gridsuite.explore.server.error.ExploreException;
 import org.gridsuite.explore.server.services.cases.CaseRestService;
 import org.gridsuite.explore.server.services.contingency.ContingencyListRestService;
@@ -30,9 +28,6 @@ import org.gridsuite.explore.server.utils.ContingencyListType;
 import org.gridsuite.explore.server.utils.ParametersType;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
@@ -60,7 +55,6 @@ import static org.gridsuite.explore.server.error.ExploreBusinessErrorCode.*;
 @Service
 public class ExploreService {
     private static final Logger LOGGER = LoggerFactory.getLogger(ExploreService.class);
-    private static final int ES_PAGE_MAX_SIZE = 50;
 
     private final DirectoryRestService directoryRestService;
     private final StudyRestService studyRestService;
@@ -79,7 +73,6 @@ public class ExploreService {
     private final ExploreServerExecutionService exploreServerExecutionService;
     private final UserAdminService userAdminService;
     private final SingleLineDiagramRestService singleLineDiagramRestService;
-    private final IndexedESInfosService indexedESInfosService;
 
     private final Map<DirectoryElementType, AbstractElementService> elementServicesByType = new EnumMap<>(DirectoryElementType.class);
 
@@ -101,8 +94,7 @@ public class ExploreService {
             NotificationService notificationService,
             MonitorRestService monitorRestService,
             ExploreServerExecutionService exploreServerExecutionService,
-            SingleLineDiagramRestService singleLineDiagramRestService,
-            IndexedESInfosService indexedESInfosService) {
+            SingleLineDiagramRestService singleLineDiagramRestService) {
         this.directoryRestService = directoryRestService;
         this.studyRestService = studyRestService;
         this.contingencyListRestService = contingencyListRestService;
@@ -120,7 +112,6 @@ public class ExploreService {
         this.monitorRestService = monitorRestService;
         this.exploreServerExecutionService = exploreServerExecutionService;
         this.singleLineDiagramRestService = singleLineDiagramRestService;
-        this.indexedESInfosService = indexedESInfosService;
 
         for (AbstractElementService elementService : elementServices) {
             elementService.getElementTypes().forEach(elementType -> this.elementServicesByType.put(elementType, elementService));
@@ -849,11 +840,5 @@ public class ExploreService {
         directoryRestService.updateElementsStatus(List.of(studyUuid), DirectoryElementStatus.UNLOADING);
         studyRestService.unloadStudy(studyUuid);
         directoryRestService.updateElementsStatus(List.of(studyUuid), DirectoryElementStatus.UNLOADED);
-    }
-
-    // TODO : ? transférer ça direct dans ElementIndexationService ?
-    public Page<IndexedESInfos> searchElements(@NonNull String userInput, String directoryUuid) {
-        Pageable pageRequest = PageRequest.of(0, ES_PAGE_MAX_SIZE);
-        return indexedESInfosService.searchElements(userInput, directoryUuid, pageRequest);
     }
 }

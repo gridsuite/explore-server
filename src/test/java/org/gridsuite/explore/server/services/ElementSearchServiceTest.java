@@ -27,7 +27,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * @author Ghazwa Rehili <ghazwa.rehili at rte-france.com>
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.NONE)
-class IndexedESInfosServiceTest {
+class ElementSearchServiceTest {
     public static final String TYPE_01 = "TYPE_01";
     public static final String TYPE_02 = "TYPE_02";
     public static final String TYPE_03 = "TYPE_03";
@@ -38,14 +38,14 @@ class IndexedESInfosServiceTest {
     DirectoryElementInfosRepository directoryElementInfosRepository;
 
     @Autowired
-    IndexedESInfosService indexedESInfosService;
+    ElementSearchService elementSearchService;
 
     private void cleanDB() {
         directoryElementInfosRepository.deleteAll();
     }
 
     @BeforeEach
-    public void setup() {
+    void setup() {
         cleanDB();
     }
 
@@ -93,20 +93,20 @@ class IndexedESInfosServiceTest {
         List<IndexedESInfos> infos = List.of(directoryInfos, element2Infos, element1Infos, element4Infos, element3Infos);
         directoryElementInfosRepository.saveAll(infos);
 
-        Set<IndexedESInfos> hits = new HashSet<>(indexedESInfosService.searchElements("a", "", PageRequest.of(0, 10)).stream().toList());
+        Set<IndexedESInfos> hits = new HashSet<>(elementSearchService.searchElements("a", "", PageRequest.of(0, 10)).stream().toList());
         assertEquals(4, hits.size());
         assertTrue(hits.contains(element1Infos));
         assertTrue(hits.contains(element4Infos));
         assertTrue(hits.contains(element2Infos));
         assertTrue(hits.contains(element3Infos));
-        Page<IndexedESInfos> pagedHits = indexedESInfosService.searchElements("a", "", PageRequest.of(0, 10));
+        Page<IndexedESInfos> pagedHits = elementSearchService.searchElements("a", "", PageRequest.of(0, 10));
         assertEquals(4, pagedHits.getTotalElements());
         assertTrue(pagedHits.getContent().contains(element1Infos));
         assertTrue(pagedHits.getContent().contains(element4Infos));
         assertTrue(pagedHits.getContent().contains(element2Infos));
         assertTrue(pagedHits.getContent().contains(element3Infos));
 
-        pagedHits = indexedESInfosService.searchElements("aDirectory", "", PageRequest.of(0, 10));
+        pagedHits = elementSearchService.searchElements("aDirectory", "", PageRequest.of(0, 10));
         assertEquals(0, pagedHits.getTotalElements());
     }
 
@@ -117,7 +117,7 @@ class IndexedESInfosServiceTest {
             elements.add(createElements("filter" + i));
         }
         directoryElementInfosRepository.saveAll(elements);
-        Page<IndexedESInfos> pagedHits = indexedESInfosService.searchElements("filter", "", PageRequest.of(0, 10));
+        Page<IndexedESInfos> pagedHits = elementSearchService.searchElements("filter", "", PageRequest.of(0, 10));
         assertEquals(20, pagedHits.getTotalElements());
         assertEquals(10, pagedHits.getContent().size());
     }
@@ -149,7 +149,7 @@ class IndexedESInfosServiceTest {
     }
 
     private void testNameFullAscii(String pat) {
-        assertEquals(1, indexedESInfosService.searchElements(pat, "", PageRequest.of(0, 10)).getTotalElements());
+        assertEquals(1, elementSearchService.searchElements(pat, "", PageRequest.of(0, 10)).getTotalElements());
     }
 
     private IndexedESInfos createElements(String name) {
@@ -227,27 +227,27 @@ class IndexedESInfosServiceTest {
     void testExactMatchFromSubDirectory() {
         Map<String, IndexedESInfos> allDirs = createFilesElements();
         UUID currentDirUuid = allDirs.get("sub_sub_directory1_2").getId();
-        List<IndexedESInfos> hitsCommunFile = indexedESInfosService.searchElements("common_file", currentDirUuid.toString(), PageRequest.of(0, 10)).stream().toList();
+        List<IndexedESInfos> hitsCommunFile = elementSearchService.searchElements("common_file", currentDirUuid.toString(), PageRequest.of(0, 10)).stream().toList();
         assertEquals(6, hitsCommunFile.size());
-        assertEquals(currentDirUuid, hitsCommunFile.get(0).getParentId()); // we get first the element in the current directory
-        assertEquals("common_file", hitsCommunFile.get(0).getName());
+        assertEquals(currentDirUuid, hitsCommunFile.getFirst().getParentId()); // we get first the element in the current directory
+        assertEquals("common_file", hitsCommunFile.getFirst().getName());
 
         //now using another current dir , we expect similar results
         currentDirUuid = allDirs.get("sub_sub_directory2_2").getId();
-        hitsCommunFile = indexedESInfosService.searchElements("common_file", currentDirUuid.toString(), PageRequest.of(0, 10)).stream().toList();
+        hitsCommunFile = elementSearchService.searchElements("common_file", currentDirUuid.toString(), PageRequest.of(0, 10)).stream().toList();
         assertEquals(6, hitsCommunFile.size());
-        assertEquals(currentDirUuid, hitsCommunFile.get(0).getParentId()); // we get first the element in the current directory
-        assertEquals("common_file", hitsCommunFile.get(0).getName());
+        assertEquals(currentDirUuid, hitsCommunFile.getFirst().getParentId()); // we get first the element in the current directory
+        assertEquals("common_file", hitsCommunFile.getFirst().getName());
     }
 
     @Test
     void testExactMatchFromOtherDirectory() {
         Map<String, IndexedESInfos> allDirs = createFilesElements();
         UUID currentDirUuid = allDirs.get("sub_sub_directory1_2").getId();
-        List<IndexedESInfos> hits = indexedESInfosService.searchElements("file3", currentDirUuid.toString(), PageRequest.of(0, 10)).stream().toList();
+        List<IndexedESInfos> hits = elementSearchService.searchElements("file3", currentDirUuid.toString(), PageRequest.of(0, 10)).stream().toList();
         assertEquals(1, hits.size());
-        assertEquals(allDirs.get("sub_directory3").getId(), hits.get(0).getParentId());
-        assertEquals("file3", hits.get(0).getName());
+        assertEquals(allDirs.get("sub_directory3").getId(), hits.getFirst().getParentId());
+        assertEquals("file3", hits.getFirst().getName());
     }
 
     /*
@@ -276,7 +276,7 @@ class IndexedESInfosServiceTest {
         //we want to have the files in the current directory if any
         // then the files in the path of the current directory (sub directories and parent directories)
         // then the files in the other directories
-        List<IndexedESInfos> hitsFile = indexedESInfosService.searchElements("new-file", currentDirUuid.toString(), PageRequest.of(0, 10)).stream().toList();
+        List<IndexedESInfos> hitsFile = elementSearchService.searchElements("new-file", currentDirUuid.toString(), PageRequest.of(0, 10)).stream().toList();
         assertEquals(3, hitsFile.size());
         assertEquals(newFile1, hitsFile.get(0));
         assertEquals(newFile2, hitsFile.get(1));
@@ -287,7 +287,7 @@ class IndexedESInfosServiceTest {
     void testPartialMatchFromSubDirectory() {
         HashMap<String, IndexedESInfos> allDirs = createFilesElements();
         UUID currentDirUuid = allDirs.get("sub_sub_directory1_2").getId();
-        List<IndexedESInfos> hitsFile = indexedESInfosService.searchElements("file", currentDirUuid.toString(), PageRequest.of(0, 10)).stream().toList();
+        List<IndexedESInfos> hitsFile = elementSearchService.searchElements("file", currentDirUuid.toString(), PageRequest.of(0, 10)).stream().toList();
         assertEquals(9, hitsFile.size());
         assertEquals(currentDirUuid, hitsFile.get(0).getParentId()); // we get first the elements in the current directory
         assertEquals("common_file", hitsFile.get(0).getName());
@@ -303,7 +303,7 @@ class IndexedESInfosServiceTest {
         var newFile1 = makeElementFile(fileName + "1", allDirs.get("sub_sub_directory1_2").getId());
         var newFile2 = makeElementFile("1" + fileName + "2", allDirs.get("sub_sub_directory1_2").getId());
         directoryElementInfosRepository.saveAll(List.of(newFile, newFile2, newFile1));
-        List<IndexedESInfos> hitsFile = indexedESInfosService.searchElements(fileName, currentDirUuid.toString(), PageRequest.of(0, 10)).stream().toList();
+        List<IndexedESInfos> hitsFile = elementSearchService.searchElements(fileName, currentDirUuid.toString(), PageRequest.of(0, 10)).stream().toList();
         assertEquals(3, hitsFile.size());
         assertEquals(fileName, hitsFile.get(0).getName());
         assertEquals(fileName + "1", hitsFile.get(1).getName());
@@ -334,7 +334,7 @@ class IndexedESInfosServiceTest {
         //we want to have the files in the current directory if any
         // then the files in the path of the current directory (sub directories and parent directories)
         // then the files in the other directories
-        List<IndexedESInfos> hitsFile = indexedESInfosService.searchElements("new-file", currentDirUuid.toString(), PageRequest.of(0, 10)).stream().toList();
+        List<IndexedESInfos> hitsFile = elementSearchService.searchElements("new-file", currentDirUuid.toString(), PageRequest.of(0, 10)).stream().toList();
         assertEquals(4, hitsFile.size());
         assertEquals(newFile2, hitsFile.get(0));
         assertEquals(bNewFile, hitsFile.get(1));

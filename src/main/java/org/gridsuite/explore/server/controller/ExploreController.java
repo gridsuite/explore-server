@@ -15,6 +15,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import org.gridsuite.explore.server.ExploreApi;
 import org.gridsuite.explore.server.dto.*;
 import org.gridsuite.explore.server.dto.elasticsearch.IndexedESInfos;
+import org.gridsuite.explore.server.services.ElementSearchService;
 import org.gridsuite.explore.server.services.ExploreService;
 import org.gridsuite.explore.server.services.StudyImportService;
 import org.gridsuite.explore.server.services.directory.DirectoryRestService;
@@ -51,11 +52,13 @@ public class ExploreController {
     private static final String QUERY_PARAM_ARCHIVE_FILE = "archiveFile";
 
     private final ExploreService exploreService;
+    private final ElementSearchService elementSearchService;
     private final DirectoryRestService directoryRestService;
     private final StudyImportService studyImportService;
 
-    public ExploreController(ExploreService exploreService, DirectoryRestService directoryRestService, StudyImportService studyImportService) {
+    public ExploreController(ExploreService exploreService, ElementSearchService elementSearchService, DirectoryRestService directoryRestService, StudyImportService studyImportService) {
         this.exploreService = exploreService;
+        this.elementSearchService = elementSearchService;
         this.directoryRestService = directoryRestService;
         this.studyImportService = studyImportService;
     }
@@ -692,7 +695,7 @@ public class ExploreController {
             @Parameter(description = "User input") @RequestParam(value = "userInput") String userInput,
             @Parameter(description = "Current directory UUID") @RequestParam(value = "directoryUuid", required = false, defaultValue = "") String directoryUuid) {
         return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON)
-                .body(exploreService.searchElements(userInput, directoryUuid));
+                .body(elementSearchService.searchElements(userInput, directoryUuid));
     }
 
     @GetMapping(value = "/explore/elements/{elementUuid}")

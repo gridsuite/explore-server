@@ -32,7 +32,7 @@ public class SupervisionService {
     private final ExploreService exploreService;
     private final String directoryServerBaseUri;
     private final RestClient restClient;
-    private final IndexedESInfosService indexedESInfosService;
+    private final ElementSearchService elementSearchService;
     private final DirectoryElementInfosRepository directoryElementInfosRepository;
     private final ElasticsearchOperations elasticsearchOperations;
     private final org.elasticsearch.client.RestClient elasticsearchRestClient;
@@ -47,14 +47,14 @@ public class SupervisionService {
     public SupervisionService(ExploreService exploreService,
                               RestClient restClient,
                               RemoteServicesProperties remoteServicesProperties,
-                              IndexedESInfosService indexedESInfosService,
+                              ElementSearchService elementSearchService,
                               DirectoryElementInfosRepository directoryElementInfosRepository,
                               ElasticsearchOperations elasticsearchOperations,
                               org.elasticsearch.client.RestClient elasticsearchRestClient) {
         this.exploreService = exploreService;
         this.directoryServerBaseUri = remoteServicesProperties.getServiceUri("directory-server");
         this.restClient = restClient;
-        this.indexedESInfosService = indexedESInfosService;
+        this.elementSearchService = elementSearchService;
         this.directoryElementInfosRepository = directoryElementInfosRepository;
         this.elasticsearchOperations = elasticsearchOperations;
         this.elasticsearchRestClient = elasticsearchRestClient;
@@ -95,7 +95,7 @@ public class SupervisionService {
     }
 
     public String getElementsIndexName() {
-        return indexedESInfosService.getDirectoryElementsIndexName();
+        return elementSearchService.getDirectoryElementsIndexName();
     }
 
     public long getIndexedElementsCount() {

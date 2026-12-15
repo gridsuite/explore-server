@@ -13,6 +13,7 @@ import org.gridsuite.explore.server.dto.elasticsearch.IndexedESInfos;
 import org.gridsuite.explore.server.elasticsearch.ESConfig;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.elasticsearch.client.elc.NativeQuery;
 import org.springframework.data.elasticsearch.client.elc.NativeQueryBuilder;
@@ -22,6 +23,7 @@ import org.springframework.stereotype.Service;
 
 import java.util.List;
 
+import static org.gridsuite.explore.server.dto.DirectoryElementType.DIRECTORY;
 import static org.gridsuite.explore.server.elasticsearch.ESUtils.searchHitsToPage;
 
 /**
@@ -30,21 +32,20 @@ import static org.gridsuite.explore.server.elasticsearch.ESUtils.searchHitsToPag
  * @author Mathieu Deharbe <mathieu.deharbe at rte-france.com>
  */
 @Service
-public class IndexedESInfosService {
-    public static final String DIRECTORY = "DIRECTORY";
-
+public class ElementSearchService {
     private final ElasticsearchOperations elasticsearchOperations;
 
     private static final String ELEMENT_NAME = "name.fullascii";
     private static final String PATH_UUID = "pathUuid.keyword";
     private static final String PARENT_ID = "parentId.keyword";
     static final String ELEMENT_TYPE = "type.keyword";
+    private static final int ES_PAGE_MAX_SIZE = 50;
 
     @Value(ESConfig.DIRECTORY_ELEMENT_INFOS_INDEX_NAME)
     @Getter
     private String directoryElementsIndexName;
 
-    public IndexedESInfosService(ElasticsearchOperations elasticsearchOperations) {
+    public ElementSearchService(ElasticsearchOperations elasticsearchOperations) {
         this.elasticsearchOperations = elasticsearchOperations;
     }
 
@@ -52,7 +53,7 @@ public class IndexedESInfosService {
         float defaultBoostValue = 1.0f;
 
         // We don't want to show the directories
-        Query directoryQuery = Queries.termQuery(ELEMENT_TYPE, DIRECTORY)._toQuery();
+        Query directoryQuery = Queries.termQuery(ELEMENT_TYPE, DIRECTORY.name())._toQuery();
 
         // The documents whose name contains the user input
         Query matchNameWilcardQuery = Queries.wildcardQuery(ELEMENT_NAME, "*" + escapeLucene(userInput) + "*")._toQuery();
@@ -118,5 +119,10 @@ public class IndexedESInfosService {
             sb.append(c);
         }
         return sb.toString();
+    }
+
+    public Page<IndexedESInfos> searchElements(@NonNull String userInput, String directoryUuid) {
+        Pageable pageRequest = PageRequest.of(0, ES_PAGE_MAX_SIZE);
+        return searchElements(userInput, directoryUuid, pageRequest);
     }
 }

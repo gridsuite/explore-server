@@ -11,7 +11,7 @@ import org.gridsuite.explore.server.dto.elasticsearch.IndexedESInfos;
 import org.gridsuite.explore.server.dto.indexation.ElementIndexationInfos;
 import org.gridsuite.explore.server.dto.indexation.ElementsIndexationUpdate;
 import org.gridsuite.explore.server.elasticsearch.DirectoryElementInfosRepository;
-import org.gridsuite.explore.server.services.IndexedESInfosService;
+import org.gridsuite.explore.server.services.ElementSearchService;
 import org.gridsuite.explore.server.services.modification.NetworkModificationRestService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -53,7 +53,7 @@ class ElementIndexationTest {
     private DirectoryElementInfosRepository directoryElementInfosRepository;
 
     @Autowired
-    private IndexedESInfosService indexedESInfosService;
+    private ElementSearchService elementSearchService;
 
     @MockitoBean
     private NetworkModificationRestService networkModificationRestService;
@@ -97,7 +97,7 @@ class ElementIndexationTest {
         verify(networkModificationRestService, times(1)).getMetadata(List.of(modificationUuid));
 
         // so it can be found by its name
-        assertEquals(List.of(modificationUuid), indexedESInfosService.searchElements("modif", "", PageRequest.of(0, 10))
+        assertEquals(List.of(modificationUuid), elementSearchService.searchElements("modif", "", PageRequest.of(0, 10))
             .map(IndexedESInfos::getId).toList());
 
         sendIndexation(new ElementsIndexationUpdate(List.of(), List.of(modificationUuid, studyUuid)));
