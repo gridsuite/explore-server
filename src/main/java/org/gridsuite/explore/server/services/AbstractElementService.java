@@ -66,8 +66,8 @@ public abstract class AbstractElementService {
     }
 
     // by default there are no overriden indexed data : we just return the basic directory indexed data
-    public List<ElementIndexationInfos> overrideIndexedInfos(List<ElementIndexationInfos> elementAttributes) {
-        return elementAttributes;
+    public List<ElementIndexationInfos> overrideIndexationInfos(List<ElementIndexationInfos> elementIndexationInfos) {
+        return elementIndexationInfos;
     }
 
     public List<ElementAttributes> completeElementsAttributes(List<ElementAttributes> elements) {

@@ -56,7 +56,7 @@ public class ElementIndexationService {
 
         List<ElementIndexationInfos> elementIndexationInfos = new ArrayList<>();
         indexedInfosByType.forEach((elementType, indexedInfos) ->
-                elementIndexationInfos.addAll(exploreService.getElementService(elementType).overrideIndexedInfos(indexedInfos))
+                elementIndexationInfos.addAll(exploreService.getElementService(elementType).overrideIndexationInfos(indexedInfos))
         );
 
         return elementIndexationInfos;
