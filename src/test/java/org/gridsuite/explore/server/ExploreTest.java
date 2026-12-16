@@ -1697,7 +1697,6 @@ class ExploreTest {
 
     @Test
     void testSearchElement() throws Exception {
-        // the search is done in the elements index, without calling the directory-server
         elasticsearchElementsRepository.deleteAll();
         UUID searchedElementUuid = UUID.randomUUID();
         UUID parentUuid = UUID.randomUUID();

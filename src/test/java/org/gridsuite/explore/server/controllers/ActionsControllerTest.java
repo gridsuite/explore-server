@@ -12,7 +12,6 @@ import com.powsybl.ws.commons.security.AllowAllAuthTestConfiguration;
 import org.gridsuite.explore.server.ExploreApplication;
 import org.gridsuite.explore.server.services.contingency.ContingencyListRestService;
 import org.gridsuite.explore.server.utils.WireMockUtils;
-import org.gridsuite.explore.server.utils.elasticsearch.DisableElasticsearch;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -34,7 +33,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @SpringBootTest(classes = {ExploreApplication.class, TestChannelBinderConfiguration.class})
-@DisableElasticsearch
 @AutoConfigureMockMvc
 @Import(AllowAllAuthTestConfiguration.class)
 class ActionsControllerTest {

@@ -6,7 +6,6 @@ import org.gridsuite.explore.server.elasticsearch.ElasticsearchElementsRepositor
 import org.gridsuite.explore.server.services.ExploreService;
 import org.gridsuite.explore.server.services.SupervisionService;
 import org.gridsuite.explore.server.services.directory.DirectoryService;
-import org.gridsuite.explore.server.utils.elasticsearch.DisableElasticsearch;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.Answers;
@@ -29,7 +28,6 @@ import static org.mockito.Mockito.*;
  * @author Kevin Le Saulnier <kevin.lesaulnier at rte-france.com>
  */
 @SpringBootTest
-@DisableElasticsearch
 class SupervisionTest {
     @Autowired
     private SupervisionService supervisionService;

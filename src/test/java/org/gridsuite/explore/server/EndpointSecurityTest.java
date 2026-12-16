@@ -9,7 +9,6 @@ package org.gridsuite.explore.server;
 
 import com.powsybl.ws.commons.security.restclient.AbstractEndpointSecurityTest;
 import org.gridsuite.explore.server.controller.SupervisionController;
-import org.gridsuite.explore.server.utils.elasticsearch.DisableElasticsearch;
 import org.springframework.boot.test.context.SpringBootTest;
 
 import java.util.List;
@@ -18,7 +17,6 @@ import java.util.List;
  * @author Caroline Jeandat <caroline.jeandat at rte-france.com>
  */
 @SpringBootTest
-@DisableElasticsearch
 class EndpointSecurityTest extends AbstractEndpointSecurityTest {
 
     protected List<String> getControllerPackages() {
