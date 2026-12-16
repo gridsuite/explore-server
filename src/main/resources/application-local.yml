@@ -11,65 +11,42 @@ powsybl:
       base-uri: http://localhost:5000
     network-conversion-server:
       base-uri: http://localhost:5003
-      
+
 gridsuite:
   services:
-    -
-      name: study-server
+    study-server:
       base-uri: http://localhost:5001
-    -  
-      name: directory-server
+    directory-server:
       base-uri: http://localhost:5026
-    -
-      name: actions-server
+    actions-server:
       base-uri: http://localhost:5022
-    -
-      name: network-modification-server
+    network-modification-server:
       base-uri: http://localhost:5007
-    -
-      name: filter-server
+    filter-server:
       base-uri: http://localhost:5027
-    -
-      name: voltage-init-server
+    voltage-init-server:
       base-uri: http://localhost:5038
-    -
-      name: security-analysis-server
+    security-analysis-server:
       base-uri: http://localhost:5023
-    -
-      name: loadflow-server
+    loadflow-server:
       base-uri: http://localhost:5008
-    -
-      name: sensitivity-analysis-server
+    sensitivity-analysis-server:
       base-uri: http://localhost:5030
-    -
-      name: user-admin-server
+    user-admin-server:
       base-uri: http://localhost:5033
-    -
-      name: shortcircuit-server
+    shortcircuit-server:
       base-uri: http://localhost:5031
-    -
-      name: study-config-server
+    study-config-server:
       base-uri: http://localhost:5035
-    -
-      name: user-identity-server
+    user-identity-server:
       base-uri: http://localhost:5034
-    -
-      name: single-line-diagram-server
+    single-line-diagram-server:
       base-uri: http://localhost:5005
-    -
-      name: pcc-min-server
+    pcc-min-server:
       base-uri: http://localhost:6042
-    -
-      name: state-estimation-server
+    state-estimation-server:
       base-uri: http://localhost:6040
-    -
-      name: monitor-server
+    monitor-server:
       base-uri: http://localhost:5043
-    -
-      name: dynamic-mapping-server
+    dynamic-mapping-server:
       base-uri: http://localhost:5036
-
-powsybl-ws:
-  autoconfigure:
-    authorization-system:
-      directory-server-base-uri: http://localhost:5026

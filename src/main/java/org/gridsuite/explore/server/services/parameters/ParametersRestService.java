@@ -8,8 +8,8 @@ package org.gridsuite.explore.server.services.parameters;
 
 import lombok.AllArgsConstructor;
 import lombok.Getter;
-import org.gridsuite.explore.server.services.RemoteServicesProperties;
 import org.gridsuite.explore.server.utils.ParametersType;
+import org.springframework.core.env.Environment;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
@@ -32,11 +32,15 @@ public class ParametersRestService {
 
     private final RestClient restClient;
 
-    private final RemoteServicesProperties remoteServicesProperties;
+    private final Environment environment;
 
-    public ParametersRestService(RestClient restClient, RemoteServicesProperties remoteServicesProperties) {
+    public ParametersRestService(RestClient restClient, Environment environment) {
         this.restClient = restClient;
-        this.remoteServicesProperties = remoteServicesProperties;
+        this.environment = environment;
+    }
+
+    private String getServerBaseUri(String serverName) {
+        return environment.getProperty("gridsuite.services." + serverName + ".base-uri", "http://" + serverName + "/");
     }
 
     @Getter
@@ -58,7 +62,7 @@ public class ParametersRestService {
 
     public UUID createParameters(String parameters, ParametersType parametersType) {
         ParameterServerConfig serverConfig = genericParametersServices.get(parametersType);
-        String parametersServerBaseUri = remoteServicesProperties.getServiceUri(serverConfig.getServerName());
+        String parametersServerBaseUri = getServerBaseUri(serverConfig.getServerName());
         Objects.requireNonNull(parameters);
 
         var path = UriComponentsBuilder
@@ -77,7 +81,7 @@ public class ParametersRestService {
 
     public void updateParameters(UUID parametersUuid, String parameters, ParametersType parametersType) {
         ParameterServerConfig serverConfig = genericParametersServices.get(parametersType);
-        String parametersServerBaseUri = remoteServicesProperties.getServiceUri(serverConfig.getServerName());
+        String parametersServerBaseUri = getServerBaseUri(serverConfig.getServerName());
         Objects.requireNonNull(parameters);
 
         var path = UriComponentsBuilder
@@ -96,7 +100,7 @@ public class ParametersRestService {
 
     public UUID duplicateParameters(UUID sourceParametersUuid, ParametersType parametersType) {
         ParameterServerConfig serverConfig = genericParametersServices.get(parametersType);
-        String parametersServerBaseUri = remoteServicesProperties.getServiceUri(serverConfig.getServerName());
+        String parametersServerBaseUri = getServerBaseUri(serverConfig.getServerName());
         Objects.requireNonNull(sourceParametersUuid);
 
         var path = UriComponentsBuilder
@@ -113,7 +117,7 @@ public class ParametersRestService {
 
     public void delete(UUID parametersUuid, ParametersType parametersType) {
         ParameterServerConfig serverConfig = genericParametersServices.get(parametersType);
-        String parametersServerBaseUri = remoteServicesProperties.getServiceUri(serverConfig.getServerName());
+        String parametersServerBaseUri = getServerBaseUri(serverConfig.getServerName());
 
         String path = UriComponentsBuilder.fromPath(DELIMITER + SERVER_API_VERSION + serverConfig.getParametersBaseUrl() + "/{parametersUuid}")
                 .buildAndExpand(parametersUuid)

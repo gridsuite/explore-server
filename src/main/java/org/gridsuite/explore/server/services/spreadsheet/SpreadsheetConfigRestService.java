@@ -7,7 +7,7 @@
 package org.gridsuite.explore.server.services.spreadsheet;
 
 import lombok.Setter;
-import org.gridsuite.explore.server.services.RemoteServicesProperties;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
@@ -35,8 +35,8 @@ public class SpreadsheetConfigRestService {
     @Setter
     private String spreadsheetConfigServerBaseUri;
 
-    public SpreadsheetConfigRestService(RestClient restClient, RemoteServicesProperties remoteServicesProperties) {
-        this.spreadsheetConfigServerBaseUri = remoteServicesProperties.getServiceUri("study-config-server");
+    public SpreadsheetConfigRestService(RestClient restClient, @Value("${gridsuite.services.study-config-server.base-uri:http://study-config-server/}") String spreadsheetConfigServerBaseUri) {
+        this.spreadsheetConfigServerBaseUri = spreadsheetConfigServerBaseUri;
         this.restClient = restClient;
     }
 
