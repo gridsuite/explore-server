@@ -7,8 +7,13 @@ spring:
     - org.springframework.boot.autoconfigure.security.servlet.SecurityAutoConfiguration
     - org.springframework.boot.actuate.autoconfigure.security.servlet.ManagementWebSecurityAutoConfiguration
   cloud:
+    function:
+      definition: consumeElementsIndexation
     stream:
       bindings:
+        consumeElementsIndexation-in-0:
+          destination: ${powsybl-ws.rabbitmq.destination.prefix:}directory.elements.indexation
+          group: exploreElementsIndexationGroup
         publishDirectoryUpdate-out-0:
           destination: ${powsybl-ws.rabbitmq.destination.prefix:}directory.update
         publishElementUpdate-out-0:
