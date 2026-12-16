@@ -99,6 +99,7 @@ public class ElementSearchService {
                 .build();
         NativeQuery nativeQuery = new NativeQueryBuilder()
                 .withQuery(query._toQuery())
+                .withTrackTotalHits(true)
                 .withPageable(pageable)
                 .build();
 
