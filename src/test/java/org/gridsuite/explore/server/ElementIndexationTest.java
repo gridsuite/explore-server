@@ -7,9 +7,8 @@
 package org.gridsuite.explore.server;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import org.gridsuite.explore.server.dto.elasticsearch.IndexedElementsInfos;
-import org.gridsuite.explore.server.dto.indexation.ElementIndexationInfos;
-import org.gridsuite.explore.server.dto.indexation.ElementsIndexationUpdate;
+import org.gridsuite.explore.server.dto.elasticsearch.ElementIndexationInfos;
+import org.gridsuite.explore.server.dto.elasticsearch.ElementsIndexationUpdate;
 import org.gridsuite.explore.server.elasticsearch.ElasticsearchElementsRepository;
 import org.gridsuite.explore.server.services.ElementSearchService;
 import org.gridsuite.explore.server.services.modification.NetworkModificationRestService;
@@ -82,8 +81,8 @@ class ElementIndexationTest {
         assertEquals("study", getIndexedElement(studyUuid).getName());
 
         // the name of the modification is overridden by the network-modification-server one
-        IndexedElementsInfos indexedModification = getIndexedElement(modificationUuid);
-        assertEquals(IndexedElementsInfos.builder()
+        ElementIndexationInfos indexedModification = getIndexedElement(modificationUuid);
+        assertEquals(ElementIndexationInfos.builder()
                 .id(modificationUuid)
                 .name("my modification")
                 .parentId(DIRECTORY_UUID)
@@ -98,7 +97,7 @@ class ElementIndexationTest {
 
         // so it can be found by its name
         assertEquals(List.of(modificationUuid), elementSearchService.searchElements("modif", "", PageRequest.of(0, 10))
-            .map(IndexedElementsInfos::getId).toList());
+            .map(ElementIndexationInfos::getId).toList());
 
         sendIndexation(new ElementsIndexationUpdate(List.of(), List.of(modificationUuid, studyUuid)));
         assertTrue(elasticsearchElementsRepository.findById(modificationUuid).isEmpty());
@@ -110,11 +109,11 @@ class ElementIndexationTest {
         input.send(MessageBuilder.withPayload(objectMapper.writeValueAsString(elementsIndexationUpdate)).build(), ELEMENTS_INDEXATION_DESTINATION);
     }
 
-    private IndexedElementsInfos getIndexedElement(UUID uuid) {
+    private ElementIndexationInfos getIndexedElement(UUID uuid) {
         return elasticsearchElementsRepository.findById(uuid).orElseThrow(() -> new AssertionError("element " + uuid + " should be indexed"));
     }
 
     private static ElementIndexationInfos elementInfos(UUID uuid, String name, String type, List<UUID> pathUuid, List<String> pathName) {
-        return new ElementIndexationInfos(uuid, name, pathUuid.getLast(), type, "owner", MODIFICATION_DATE, pathUuid, pathName);
+        return new ElementIndexationInfos(uuid, name, pathUuid.getLast(), type, "owner", 0, MODIFICATION_DATE, pathName, pathUuid);
     }
 }

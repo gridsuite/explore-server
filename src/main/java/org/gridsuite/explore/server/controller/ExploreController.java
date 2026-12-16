@@ -14,7 +14,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.gridsuite.explore.server.ExploreApi;
 import org.gridsuite.explore.server.dto.*;
-import org.gridsuite.explore.server.dto.elasticsearch.IndexedElementsInfos;
+import org.gridsuite.explore.server.dto.elasticsearch.ElementIndexationInfos;
 import org.gridsuite.explore.server.services.ElementSearchService;
 import org.gridsuite.explore.server.services.ExploreService;
 import org.gridsuite.explore.server.services.StudyImportService;
@@ -691,7 +691,7 @@ public class ExploreController {
     @Operation(summary = "Search elements in elasticsearch")
     @ApiResponses(value = {@ApiResponse(responseCode = "200", description = "List of elements found")})
     @PreAuthorize("true")
-    public ResponseEntity<Page<IndexedElementsInfos>> searchElements(
+    public ResponseEntity<Page<ElementIndexationInfos>> searchElements(
             @Parameter(description = "User input") @RequestParam(value = "userInput") String userInput,
             @Parameter(description = "Current directory UUID") @RequestParam(value = "directoryUuid", required = false, defaultValue = "") String directoryUuid) {
         return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON)

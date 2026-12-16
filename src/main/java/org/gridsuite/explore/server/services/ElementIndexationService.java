@@ -6,9 +6,8 @@
  */
 package org.gridsuite.explore.server.services;
 
-import org.gridsuite.explore.server.dto.elasticsearch.IndexedElementsInfos;
-import org.gridsuite.explore.server.dto.indexation.ElementIndexationInfos;
-import org.gridsuite.explore.server.dto.indexation.ElementsIndexationUpdate;
+import org.gridsuite.explore.server.dto.elasticsearch.ElementIndexationInfos;
+import org.gridsuite.explore.server.dto.elasticsearch.ElementsIndexationUpdate;
 import org.gridsuite.explore.server.elasticsearch.ElasticsearchElementsRepository;
 import org.springframework.stereotype.Service;
 
@@ -50,30 +49,16 @@ public class ElementIndexationService {
      * @param elements indexed elements from directory server, before explore server override
      * @return overriden elements, ready to be indexed
      */
-    private List<IndexedElementsInfos> toIndexedElements(List<ElementIndexationInfos> elements) {
+    private List<ElementIndexationInfos> toIndexedElements(List<ElementIndexationInfos> elements) {
         // group the DTOs by type to optimize the override
-        Map<String, List<IndexedElementsInfos>> indexedInfosByType = elements.stream()
-                .map(ElementIndexationService::toIndexedElement)
-                .collect(Collectors.groupingBy(IndexedElementsInfos::getType));
+        Map<String, List<ElementIndexationInfos>> indexedInfosByType = elements.stream()
+                .collect(Collectors.groupingBy(ElementIndexationInfos::getType));
 
-        List<IndexedElementsInfos> indexedElementsInfos = new ArrayList<>();
+        List<ElementIndexationInfos> elementIndexationInfos = new ArrayList<>();
         indexedInfosByType.forEach((elementType, indexedInfos) ->
-                indexedElementsInfos.addAll(exploreService.getElementService(elementType).overrideIndexedInfos(indexedInfos))
+                elementIndexationInfos.addAll(exploreService.getElementService(elementType).overrideIndexedInfos(indexedInfos))
         );
 
-        return indexedElementsInfos;
-    }
-
-    private static IndexedElementsInfos toIndexedElement(ElementIndexationInfos element) {
-        return IndexedElementsInfos.builder()
-                .id(element.id())
-                .name(element.name())
-                .parentId(element.parentId())
-                .type(element.type())
-                .owner(element.owner())
-                .lastModificationDate(element.lastModificationDate())
-                .pathUuid(element.pathUuid())
-                .pathName(element.pathName())
-                .build();
+        return elementIndexationInfos;
     }
 }

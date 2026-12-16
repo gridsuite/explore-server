@@ -1,7 +1,7 @@
 package org.gridsuite.explore.server;
 
 import org.gridsuite.explore.server.dto.ElementAttributes;
-import org.gridsuite.explore.server.dto.elasticsearch.IndexedElementsInfos;
+import org.gridsuite.explore.server.dto.elasticsearch.ElementIndexationInfos;
 import org.gridsuite.explore.server.elasticsearch.ElasticsearchElementsRepository;
 import org.gridsuite.explore.server.services.ExploreService;
 import org.gridsuite.explore.server.services.SupervisionService;
@@ -88,7 +88,7 @@ class SupervisionTest {
 
     @Test
     void testRecreateIndexThrowsExceptionWhenDeleteFails() {
-        when(elasticsearchOperations.indexOps(IndexedElementsInfos.class)).thenReturn(indexOperations);
+        when(elasticsearchOperations.indexOps(ElementIndexationInfos.class)).thenReturn(indexOperations);
         when(indexOperations.delete()).thenReturn(false);
 
         ResponseStatusException exception = assertThrows(ResponseStatusException.class, () -> {
@@ -97,14 +97,14 @@ class SupervisionTest {
 
         assertEquals(HttpStatus.INTERNAL_SERVER_ERROR, exception.getStatusCode());
         assertEquals("Failed to delete elements ElasticSearch index", exception.getReason());
-        verify(elasticsearchOperations, times(1)).indexOps(IndexedElementsInfos.class);
+        verify(elasticsearchOperations, times(1)).indexOps(ElementIndexationInfos.class);
         verify(indexOperations, times(1)).delete();
         verify(indexOperations, never()).createWithMapping();
     }
 
     @Test
     void testRecreateIndexThrowsExceptionWhenCreateFails() {
-        when(elasticsearchOperations.indexOps(IndexedElementsInfos.class)).thenReturn(indexOperations);
+        when(elasticsearchOperations.indexOps(ElementIndexationInfos.class)).thenReturn(indexOperations);
         when(indexOperations.delete()).thenReturn(true);
         when(indexOperations.createWithMapping()).thenReturn(false);
 
@@ -114,20 +114,20 @@ class SupervisionTest {
 
         assertEquals(HttpStatus.INTERNAL_SERVER_ERROR, exception.getStatusCode());
         assertEquals("Failed to create elements ElasticSearch index", exception.getReason());
-        verify(elasticsearchOperations, times(1)).indexOps(IndexedElementsInfos.class);
+        verify(elasticsearchOperations, times(1)).indexOps(ElementIndexationInfos.class);
         verify(indexOperations, times(1)).delete();
         verify(indexOperations, times(1)).createWithMapping();
     }
 
     @Test
     void recreateIndexSuccess() {
-        when(elasticsearchOperations.indexOps(IndexedElementsInfos.class)).thenReturn(indexOperations);
+        when(elasticsearchOperations.indexOps(ElementIndexationInfos.class)).thenReturn(indexOperations);
         when(indexOperations.delete()).thenReturn(true);
         when(indexOperations.createWithMapping()).thenReturn(true);
 
         supervisionService.recreateElementsIndex();
 
-        verify(elasticsearchOperations, times(1)).indexOps(IndexedElementsInfos.class);
+        verify(elasticsearchOperations, times(1)).indexOps(ElementIndexationInfos.class);
         verify(indexOperations, times(1)).delete();
         verify(indexOperations, times(1)).createWithMapping();
     }

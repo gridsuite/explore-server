@@ -21,7 +21,7 @@ import okhttp3.Headers;
 import okhttp3.HttpUrl;
 import okio.ByteString;
 import org.gridsuite.explore.server.dto.*;
-import org.gridsuite.explore.server.dto.elasticsearch.IndexedElementsInfos;
+import org.gridsuite.explore.server.dto.elasticsearch.ElementIndexationInfos;
 import org.gridsuite.explore.server.elasticsearch.ElasticsearchElementsRepository;
 import org.gridsuite.explore.server.services.*;
 import org.gridsuite.explore.server.services.cases.CaseRestService;
@@ -1702,9 +1702,9 @@ class ExploreTest {
         UUID searchedElementUuid = UUID.randomUUID();
         UUID parentUuid = UUID.randomUUID();
         elasticsearchElementsRepository.saveAll(List.of(
-            IndexedElementsInfos.builder().id(searchedElementUuid).name("searchedElement").type("STUDY").owner(USER1).parentId(parentUuid)
+            ElementIndexationInfos.builder().id(searchedElementUuid).name("searchedElement").type("STUDY").owner(USER1).parentId(parentUuid)
                 .lastModificationDate(Instant.now()).pathUuid(List.of(parentUuid)).pathName(List.of("parent")).build(),
-            IndexedElementsInfos.builder().id(UUID.randomUUID()).name("otherElement").type("STUDY").owner(USER1).parentId(parentUuid)
+            ElementIndexationInfos.builder().id(UUID.randomUUID()).name("otherElement").type("STUDY").owner(USER1).parentId(parentUuid)
                 .lastModificationDate(Instant.now()).pathUuid(List.of(parentUuid)).pathName(List.of("parent")).build()));
 
         MvcResult result = mockMvc.perform(get("/v1/explore/directories/elements/indexation-infos?userInput=searched&directoryUuid=" + parentUuid))

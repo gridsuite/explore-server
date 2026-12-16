@@ -19,12 +19,14 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * elasticsearch referencing data, used in gridexplore searches
+ * elasticsearch referencing data, used in gridexplore searches.
+ * Directory data of an element, as published by the directory-server for its indexation.
  *
  * @author Mathieu Deharbe <mathieu.deharbe at rte-france.com>
  */
 @SuperBuilder
 @NoArgsConstructor
+@AllArgsConstructor
 @Setter
 @Getter
 @ToString
@@ -33,7 +35,7 @@ import java.util.UUID;
 @Document(indexName = ESConfig.DIRECTORY_ELEMENT_INFOS_INDEX_NAME)
 @Setting(settingPath = "elasticsearch_settings.json")
 @TypeAlias(value = "DirectoryElementInfos")
-public class IndexedElementsInfos {
+public class ElementIndexationInfos {
     @Id
     private UUID id;
 
@@ -46,6 +48,7 @@ public class IndexedElementsInfos {
     )
     private String name;
 
+    // the parent directory uuid, or the element uuid itself for a root directory
     private UUID parentId;
 
     private String type;
@@ -58,7 +61,9 @@ public class IndexedElementsInfos {
     @Field(type = FieldType.Date, format = DateFormat.date_time)
     Instant lastModificationDate;
 
+    // names of the ancestors of the element, from the root directory to the parent directory
     private List<String> pathName;
 
+    // uuids of the ancestors of the element, from the root directory to the parent directory
     private List<UUID> pathUuid;
 }

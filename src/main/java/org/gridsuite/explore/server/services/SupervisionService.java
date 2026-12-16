@@ -6,7 +6,7 @@
  */
 package org.gridsuite.explore.server.services;
 
-import org.gridsuite.explore.server.dto.elasticsearch.IndexedElementsInfos;
+import org.gridsuite.explore.server.dto.elasticsearch.ElementIndexationInfos;
 import org.gridsuite.explore.server.elasticsearch.ElasticsearchElementsRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -86,7 +86,7 @@ public class SupervisionService {
     }
 
     public void recreateElementsIndex() {
-        IndexOperations indexOperations = elasticsearchOperations.indexOps(IndexedElementsInfos.class);
+        IndexOperations indexOperations = elasticsearchOperations.indexOps(ElementIndexationInfos.class);
         boolean isDeleted = indexOperations.delete();
         if (!isDeleted) {
             throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR,

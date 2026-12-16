@@ -6,7 +6,7 @@
  */
 package org.gridsuite.explore.server.elasticsearch;
 
-import org.gridsuite.explore.server.dto.elasticsearch.IndexedElementsInfos;
+import org.gridsuite.explore.server.dto.elasticsearch.ElementIndexationInfos;
 import org.springframework.data.elasticsearch.repository.ElasticsearchRepository;
 
 import java.util.UUID;
@@ -14,5 +14,5 @@ import java.util.UUID;
 /**
  * @author Mathieu Deharbe <mathieu.deharbe at rte-france.com>
  */
-public interface ElasticsearchElementsRepository extends ElasticsearchRepository<IndexedElementsInfos, UUID> {
+public interface ElasticsearchElementsRepository extends ElasticsearchRepository<ElementIndexationInfos, UUID> {
 }
