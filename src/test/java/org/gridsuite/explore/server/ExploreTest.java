@@ -45,6 +45,8 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.cloud.stream.binder.test.OutputDestination;
 import org.springframework.cloud.stream.binder.test.TestChannelBinderConfiguration;
 import org.springframework.context.annotation.Import;
+import org.springframework.core.env.ConfigurableEnvironment;
+import org.springframework.core.env.MapPropertySource;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.messaging.Message;
@@ -192,7 +194,7 @@ class ExploreTest {
     @Autowired
     private MonitorRestService monitorRestService;
     @Autowired
-    private RemoteServicesProperties remoteServicesProperties;
+    private ConfigurableEnvironment environment;
     @Autowired
     private ObjectMapper mapper;
     @Autowired
@@ -217,6 +219,14 @@ class ExploreTest {
     @Target(ElementType.METHOD)
     private @interface UsesWireMock { }
 
+    private void redirectParametersServers(String baseUrl) {
+        Map<String, Object> properties = new HashMap<>();
+        List.of("voltage-init-server", "security-analysis-server", "loadflow-server", "sensitivity-analysis-server",
+                "shortcircuit-server", "pcc-min-server", "state-estimation-server", "study-config-server")
+            .forEach(name -> properties.put("gridsuite.services." + name + ".base-uri", baseUrl));
+        environment.getPropertySources().addFirst(new MapPropertySource("test-services", properties));
+    }
+
     @SuppressWarnings("checkstyle:MethodLength")
     @BeforeEach
     void setup(TestInfo testInfo) throws Exception {
@@ -232,7 +242,7 @@ class ExploreTest {
         caseRestService.setBaseUri(baseUrl);
         monitorRestService.setMonitorServerBaseUri(baseUrl);
         userAdminService.setUserAdminServerBaseUri(baseUrl);
-        remoteServicesProperties.getServices().forEach(s -> s.setBaseUri(baseUrl));
+        redirectParametersServers(baseUrl);
 
         //TODO Remove server url conditional redefinition once MockWebServer is removed from this class
         if (testInfo.getTestMethod().map(m -> m.isAnnotationPresent(UsesWireMock.class)).orElse(false)) {

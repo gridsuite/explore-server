@@ -13,6 +13,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.data.elasticsearch.core.ElasticsearchOperations;
 import org.springframework.data.elasticsearch.core.IndexOperations;
 import org.springframework.http.HttpStatus;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.server.ResponseStatusException;
@@ -45,9 +46,10 @@ public class SupervisionService {
                               RestClient restClient,
                               RemoteServicesProperties remoteServicesProperties,
                               ElasticsearchElementsRepository elasticsearchElementsRepository,
-                              ElasticsearchOperations elasticsearchOperations) {
+                              ElasticsearchOperations elasticsearchOperations,
+                             @Value("${gridsuite.services.directory-server.base-uri:http://directory-server/}") String directoryServerBaseUri) {
         this.exploreService = exploreService;
-        this.directoryServerBaseUri = remoteServicesProperties.getServiceUri("directory-server");
+        this.directoryServerBaseUri = directoryServerBaseUri;
         this.restClient = restClient;
         this.elasticsearchElementsRepository = elasticsearchElementsRepository;
         this.elasticsearchOperations = elasticsearchOperations;

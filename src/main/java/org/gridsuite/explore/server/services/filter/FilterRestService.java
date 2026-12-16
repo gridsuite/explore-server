@@ -7,7 +7,7 @@
 package org.gridsuite.explore.server.services.filter;
 
 import lombok.Setter;
-import org.gridsuite.explore.server.services.RemoteServicesProperties;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
@@ -34,9 +34,9 @@ public class FilterRestService {
 
     private final RestClient restClient;
 
-    public FilterRestService(RestClient restClient, RemoteServicesProperties remoteServicesProperties) {
+    public FilterRestService(RestClient restClient, @Value("${gridsuite.services.filter-server.base-uri:http://filter-server/}") String filterServerBaseUri) {
         this.restClient = restClient;
-        this.filterServerBaseUri = remoteServicesProperties.getServiceUri("filter-server");
+        this.filterServerBaseUri = filterServerBaseUri;
     }
 
     public void insertFilter(String filter, UUID filterId) {
