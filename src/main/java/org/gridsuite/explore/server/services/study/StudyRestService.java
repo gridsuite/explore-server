@@ -8,6 +8,7 @@ package org.gridsuite.explore.server.services.study;
 
 import lombok.Setter;
 import org.apache.commons.lang3.StringUtils;
+import org.gridsuite.explore.server.dto.ModificationInfo;
 import org.gridsuite.explore.server.dto.NodeInfos;
 import org.gridsuite.explore.server.dto.TreeExportInfos;
 import org.gridsuite.explore.server.services.RemoteServicesProperties;
@@ -74,6 +75,22 @@ public class StudyRestService {
         }
 
         request.retrieve().toBodilessEntity();
+    }
+
+    public void createStudy(UUID studyUuid, UUID caseUuid, UUID loadflowParametersUuid, List<ModificationInfo> modificationInfos) {
+        String path = UriComponentsBuilder.fromPath(DELIMITER + STUDY_SERVER_API_VERSION + "/studies")
+                .queryParam("studyUuid", studyUuid)
+                .queryParam("caseUuid", caseUuid)
+                .queryParam("loadflowParametersUuid", loadflowParametersUuid)
+                .build()
+                .toUriString();
+
+        restClient.post()
+                .uri(studyServerBaseUri + path)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(modificationInfos)
+                .retrieve()
+                .toBodilessEntity();
     }
 
     public UUID duplicateStudy(UUID studyId) {

@@ -704,6 +704,47 @@ class ExploreTest {
 
     @Test
     @WithMockUser(username = USER1)
+    void testCreateStudyWithLoadflowParametersAndModifications() throws Exception {
+        UUID loadflowParametersUuid = UUID.randomUUID();
+        List<Map<String, Object>> modificationInfos = List.of(Map.of("modificationType", "LOAD_MODIFICATION", "activated", true));
+
+        MvcResult result = mockMvc.perform(post("/v1/explore/studies")
+                        .param("studyName", STUDY1)
+                        .param("caseUuid", CASE_UUID.toString())
+                        .param("loadflowParametersUuid", loadflowParametersUuid.toString())
+                        .param("parentDirectoryUuid", PARENT_DIRECTORY_UUID.toString())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(mapper.writeValueAsString(modificationInfos)))
+                .andExpect(status().isOk())
+                .andReturn();
+
+        UUID createdStudyUuid = getResponseUuid(result);
+        var requests = TestUtils.getRequestsWithBodyDone(2, server);
+        var studyRequest = requests.stream()
+                .filter(request -> request.getPath().startsWith("/v1/studies?studyUuid="))
+                .findFirst()
+                .orElseThrow(() -> new AssertionError("Study creation request not found"));
+        var directoryRequest = requests.stream()
+                .filter(request -> request.getPath().contains("/directories/" + PARENT_DIRECTORY_UUID + "/elements?allowNewName="))
+                .findFirst()
+                .orElseThrow(() -> new AssertionError("Directory element creation request not found"));
+
+        HttpUrl studyUrl = Objects.requireNonNull(HttpUrl.parse("http://localhost" + studyRequest.getPath()));
+        assertEquals(createdStudyUuid.toString(), studyUrl.queryParameter("studyUuid"));
+        assertEquals(CASE_UUID.toString(), studyUrl.queryParameter("caseUuid"));
+        assertEquals(loadflowParametersUuid.toString(), studyUrl.queryParameter("loadflowParametersUuid"));
+        assertNull(studyUrl.queryParameter("parentDirectoryUuid"));
+        assertNull(studyUrl.queryParameter("parentFolderId"));
+        assertEquals(modificationInfos, mapper.readValue(studyRequest.getBody(), new TypeReference<>() { }));
+
+        ElementAttributes registeredElement = mapper.readValue(directoryRequest.getBody(), ElementAttributes.class);
+        assertEquals(createdStudyUuid, registeredElement.getElementUuid());
+        assertEquals(STUDY1, registeredElement.getElementName());
+        assertEquals("STUDY", registeredElement.getType());
+    }
+
+    @Test
+    @WithMockUser(username = USER1)
     void testCreateStudyFromExistingCaseError() throws Exception {
         mockMvc.perform(post("/v1/explore/studies/" + STUDY1 + "/cases/" + NON_EXISTING_CASE_UUID + "?description=desc&parentDirectoryUuid=" + PARENT_DIRECTORY_UUID)
                         .param("caseFormat", "XIIDM")

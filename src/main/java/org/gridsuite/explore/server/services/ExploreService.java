@@ -151,6 +151,14 @@ public class ExploreService {
         return elementAttributes.getElementUuid();
     }
 
+    public UUID createStudy(String studyName, UUID caseUuid, UUID loadflowParametersUuid, UUID parentDirectoryUuid, List<ModificationInfo> modificationInfos) {
+        ElementAttributes elementAttributes = new ElementAttributes(UUID.randomUUID(), studyName, STUDY.name(), 0L, null, CREATING);
+
+        studyRestService.createStudy(elementAttributes.getElementUuid(), caseUuid, loadflowParametersUuid, modificationInfos);
+        createDirectoryElementOrDeleteElement(elementAttributes, parentDirectoryUuid, getElementService(STUDY)::delete);
+        return elementAttributes.getElementUuid();
+    }
+
     private @Nullable String getElementName(UUID elementUuid) {
         String elementName = null;
         // Two scenarios to handle.
