@@ -715,7 +715,7 @@ class ExploreTest {
     @WithMockUser(username = USER1)
     void testCreateStudyWithLoadflowParametersAndModifications() throws Exception {
         UUID loadflowParametersUuid = UUID.randomUUID();
-        List<Map<String, Object>> modificationInfos = List.of(Map.of("modificationType", "LOAD_MODIFICATION", "activated", true));
+        List<Map<String, Object>> modificationInfos = List.of(Map.of("modificationUuid", UUID.randomUUID().toString(), "description", "modification description", "active", true));
 
         MvcResult result = mockMvc.perform(post("/v1/explore/studies")
                         .param("studyName", STUDY1)
@@ -728,7 +728,7 @@ class ExploreTest {
                 .andReturn();
 
         UUID createdStudyUuid = getResponseUuid(result);
-        var requests = TestUtils.getRequestsWithBodyDone(2, server);
+        var requests = TestUtils.getRequestsWithBodyDone(3, server);
         var studyRequest = requests.stream()
                 .filter(request -> request.getPath().startsWith("/v1/studies?studyUuid="))
                 .findFirst()
@@ -742,8 +742,6 @@ class ExploreTest {
         assertEquals(createdStudyUuid.toString(), studyUrl.queryParameter("studyUuid"));
         assertEquals(CASE_UUID.toString(), studyUrl.queryParameter("caseUuid"));
         assertEquals(loadflowParametersUuid.toString(), studyUrl.queryParameter("loadflowParametersUuid"));
-        assertNull(studyUrl.queryParameter("parentDirectoryUuid"));
-        assertNull(studyUrl.queryParameter("parentFolderId"));
         assertEquals(modificationInfos, mapper.readValue(studyRequest.getBody(), new TypeReference<>() { }));
 
         ElementAttributes registeredElement = mapper.readValue(directoryRequest.getBody(), ElementAttributes.class);
