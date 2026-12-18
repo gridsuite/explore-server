@@ -8,8 +8,8 @@ package org.gridsuite.explore.server.config;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
-import org.springframework.boot.jackson.JsonComponentModule;
-import org.springframework.boot.web.client.RestClientCustomizer;
+import org.springframework.boot.jackson2.JsonComponentModule;
+import org.springframework.boot.restclient.RestClientCustomizer;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.converter.HttpMessageConverter;
@@ -29,16 +29,16 @@ public class RestClientConfig {
 
     @Bean
     public RestClientCustomizer restClientCustomizer() {
-        return builder -> builder
-            .messageConverters(messageConverters -> {
-                //find and replace Jackson message converter with our own
+        return builder -> builder.configureMessageConverters(convertersBuilder ->
+            convertersBuilder.configureMessageConvertersList(messageConverters -> {
                 for (int i = 0; i < messageConverters.size(); i++) {
                     final HttpMessageConverter<?> httpMessageConverter = messageConverters.get(i);
                     if (httpMessageConverter instanceof MappingJackson2HttpMessageConverter) {
                         messageConverters.set(i, mappingJackson2HttpMessageConverter());
                     }
                 }
-            });
+            })
+        );
     }
 
     public MappingJackson2HttpMessageConverter mappingJackson2HttpMessageConverter() {
