@@ -457,6 +457,18 @@ public class ExploreService {
         notificationService.emitElementUpdated(id);
     }
 
+    public String getSpreadsheetConfig(UUID id) {
+        return spreadsheetConfigRestService.getSpreadsheetConfig(id);
+    }
+
+    public String getSpreadsheetConfigCollection(UUID id) {
+        return spreadsheetConfigCollectionRestService.getSpreadsheetConfigCollection(id);
+    }
+
+    public String getWorkspace(UUID id) {
+        return workspaceRestService.getWorkspace(id);
+    }
+
     public UUID duplicateSpreadsheetConfig(UUID sourceId, UUID targetDirectoryId) {
         UUID newSpreadsheetConfigUuid = spreadsheetConfigRestService.duplicateSpreadsheetConfig(sourceId);
         duplicateDirectoryElementOrDeleteElement(sourceId, newSpreadsheetConfigUuid, targetDirectoryId, getElementService(SPREADSHEET_CONFIG)::delete);

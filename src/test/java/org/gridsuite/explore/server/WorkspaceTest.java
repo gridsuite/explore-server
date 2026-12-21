@@ -82,6 +82,7 @@ class WorkspaceTest {
     private static final UUID PARENT_DIRECTORY_UUID = UUID.randomUUID();
     private static final String WORKSPACE_NAME = "Test Workspace";
     private static final String USER_ID = "userId";
+    private static final String WORKSPACE_JSON = "{\"id\":\"" + WORKSPACE_UUID + "\",\"name\":\"" + WORKSPACE_NAME + "\",\"panels\":[]}";
 
     @BeforeEach
     void setUp() throws JsonProcessingException {
@@ -97,6 +98,9 @@ class WorkspaceTest {
 
         wireMockServer.stubFor(WireMock.put(WireMock.urlPathMatching(STUDY_CONFIG_SERVER_BASE_URL + "/.*/replace"))
                 .willReturn(WireMock.noContent()));
+
+        wireMockServer.stubFor(WireMock.get(WireMock.urlPathEqualTo(STUDY_CONFIG_SERVER_BASE_URL + "/" + WORKSPACE_UUID))
+                .willReturn(WireMock.okJson(WORKSPACE_JSON)));
 
         wireMockServer.stubFor(WireMock.delete(WireMock.urlPathMatching(STUDY_CONFIG_SERVER_BASE_URL + "/.*"))
                 .willReturn(WireMock.noContent()));
@@ -157,6 +161,24 @@ class WorkspaceTest {
 
         verify(directoryRestService, times(1)).duplicateElement(SOURCE_WORKSPACE_UUID, WORKSPACE_UUID, null, CREATED);
         assertEquals(WORKSPACE_UUID, createdWorkspaceId);
+    }
+
+    @Test
+    void testGetWorkspace() throws Exception {
+        mockMvc.perform(get(BASE_URL + "/{id}", WORKSPACE_UUID))
+                .andExpect(status().isOk())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+                .andExpect(content().json(WORKSPACE_JSON));
+    }
+
+    @Test
+    void testGetWorkspaceNotFound() throws Exception {
+        wireMockServer.resetAll();
+        wireMockServer.stubFor(WireMock.get(WireMock.urlPathEqualTo(STUDY_CONFIG_SERVER_BASE_URL + "/" + WORKSPACE_UUID))
+                .willReturn(WireMock.notFound()));
+
+        mockMvc.perform(get(BASE_URL + "/{id}", WORKSPACE_UUID))
+                .andExpect(status().isNotFound());
     }
 
     @Test

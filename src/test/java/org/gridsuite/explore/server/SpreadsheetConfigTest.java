@@ -99,6 +99,8 @@ class SpreadsheetConfigTest {
                 String path = request.getTarget();
                 if (path.matches(SPREADSHEET_CONFIG_SERVER_BASE_URL) && "POST".equals(request.getMethod())) {
                     return new MockResponse.Builder().code(201).headers(Headers.of("Content-Type", "application/json")).body(objectMapper.writeValueAsString(CONFIG_UUID)).build();
+                } else if (path.matches(SPREADSHEET_CONFIG_SERVER_BASE_URL + "/" + CONFIG_UUID) && "GET".equals(request.getMethod())) {
+                    return new MockResponse.Builder().code(200).headers(Headers.of("Content-Type", "application/json")).body(spreadsheetConfigJson).build();
                 } else if (path.matches(SPREADSHEET_CONFIG_SERVER_BASE_URL + "/" + CONFIG_UUID) && "PUT".equals(request.getMethod())) {
                     return new MockResponse.Builder().code(204).build();
                 } else if (path.matches(SPREADSHEET_CONFIG_SERVER_BASE_URL + "/" + CONFIG_UUID + "/duplicate") && "POST".equals(request.getMethod())) {
@@ -162,6 +164,14 @@ class SpreadsheetConfigTest {
                 .andExpect(status().isNoContent());
 
         TestUtils.assertElementUpdatedSent(output, CONFIG_UUID, USER_ID);
+    }
+
+    @Test
+    void testGetSpreadsheetConfig() throws Exception {
+        mockMvc.perform(get(BASE_URL + "/{id}", CONFIG_UUID))
+                .andExpect(status().isOk())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+                .andExpect(content().json(spreadsheetConfigJson));
     }
 
     @Test

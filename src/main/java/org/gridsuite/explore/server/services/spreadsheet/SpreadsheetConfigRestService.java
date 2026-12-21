@@ -88,6 +88,20 @@ public class SpreadsheetConfigRestService {
                 .toBodilessEntity();
     }
 
+    public String getSpreadsheetConfig(UUID configUuid) {
+        Objects.requireNonNull(configUuid);
+
+        var path = UriComponentsBuilder
+                .fromPath(SPREADSHEET_CONFIG_SERVER_ROOT_PATH + DELIMITER + "{uuid}")
+                .buildAndExpand(configUuid)
+                .toUriString();
+
+        return restClient.get()
+                .uri(spreadsheetConfigServerBaseUri + path)
+                .retrieve()
+                .body(String.class);
+    }
+
     public void delete(UUID configUuid) {
         Objects.requireNonNull(configUuid);
         var path = UriComponentsBuilder

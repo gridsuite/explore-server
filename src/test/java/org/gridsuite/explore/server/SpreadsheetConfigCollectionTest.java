@@ -36,6 +36,7 @@ import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
@@ -92,6 +93,8 @@ class SpreadsheetConfigCollectionTest {
                 String path = request.getTarget();
                 if ((path.matches(SPREADSHEET_CONFIG_COLLECTION_SERVER_BASE_URL) || path.matches(SPREADSHEET_CONFIG_COLLECTION_SERVER_BASE_URL + "/merge")) && "POST".equals(request.getMethod())) {
                     return new MockResponse.Builder().code(201).headers(Headers.of("Content-Type", "application/json")).body(objectMapper.writeValueAsString(COLLECTION_UUID)).build();
+                } else if (path.matches(SPREADSHEET_CONFIG_COLLECTION_SERVER_BASE_URL + "/" + COLLECTION_UUID) && "GET".equals(request.getMethod())) {
+                    return new MockResponse.Builder().code(200).headers(Headers.of("Content-Type", "application/json")).body(spreadsheetConfigCollectionJson).build();
                 } else if (path.matches(SPREADSHEET_CONFIG_COLLECTION_SERVER_BASE_URL + "/" + COLLECTION_UUID)) {
                     return new MockResponse.Builder().code(204).build();
                 } else if (path.matches(SPREADSHEET_CONFIG_COLLECTION_SERVER_BASE_URL + "/" + COLLECTION_UUID + "/spreadsheet-configs/replace-all")) {
@@ -128,6 +131,14 @@ class SpreadsheetConfigCollectionTest {
                 .andReturn().getResponse().getContentAsString();
 
         assertEquals(COLLECTION_UUID, objectMapper.readValue(response, UUID.class));
+    }
+
+    @Test
+    void testGetSpreadsheetConfigCollection() throws Exception {
+        mockMvc.perform(get(BASE_URL + "/{id}", COLLECTION_UUID))
+                .andExpect(status().isOk())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+                .andExpect(content().json(spreadsheetConfigCollectionJson));
     }
 
     @Test

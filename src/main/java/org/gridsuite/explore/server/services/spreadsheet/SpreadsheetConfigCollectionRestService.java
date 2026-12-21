@@ -121,6 +121,20 @@ public class SpreadsheetConfigCollectionRestService {
                 .toBodilessEntity();
     }
 
+    public String getSpreadsheetConfigCollection(UUID collectionId) {
+        Objects.requireNonNull(collectionId);
+
+        var path = UriComponentsBuilder
+                .fromPath(SPREADSHEET_CONFIG_COLLECTIONS_PATH + DELIMITER + "{uuid}")
+                .buildAndExpand(collectionId)
+                .toUriString();
+
+        return restClient.get()
+                .uri(spreadsheetConfigServerBaseUri + path)
+                .retrieve()
+                .body(String.class);
+    }
+
     public void delete(UUID configUuid) {
         Objects.requireNonNull(configUuid);
 

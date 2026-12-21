@@ -409,6 +409,30 @@ public class ExploreController {
         return ResponseEntity.noContent().build();
     }
 
+    @GetMapping(value = "/explore/spreadsheet-configs/{id}", produces = MediaType.APPLICATION_JSON_VALUE)
+    @Operation(summary = "Get a spreadsheet configuration")
+    @ApiResponses(value = {@ApiResponse(responseCode = "200", description = "The spreadsheet configuration")})
+    @PreAuthorize("@authorizationService.canRead(#id)")
+    public ResponseEntity<String> getSpreadsheetConfig(@PathVariable UUID id) {
+        return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON).body(exploreService.getSpreadsheetConfig(id));
+    }
+
+    @GetMapping(value = "/explore/spreadsheet-config-collections/{id}", produces = MediaType.APPLICATION_JSON_VALUE)
+    @Operation(summary = "Get a spreadsheet configuration collection")
+    @ApiResponses(value = {@ApiResponse(responseCode = "200", description = "The spreadsheet configuration collection")})
+    @PreAuthorize("@authorizationService.canRead(#id)")
+    public ResponseEntity<String> getSpreadsheetConfigCollection(@PathVariable UUID id) {
+        return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON).body(exploreService.getSpreadsheetConfigCollection(id));
+    }
+
+    @GetMapping(value = "/explore/workspaces/{id}", produces = MediaType.APPLICATION_JSON_VALUE)
+    @Operation(summary = "Get a workspace")
+    @ApiResponses(value = {@ApiResponse(responseCode = "200", description = "The workspace")})
+    @PreAuthorize("@authorizationService.canRead(#id)")
+    public ResponseEntity<String> getWorkspace(@PathVariable UUID id) {
+        return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON).body(exploreService.getWorkspace(id));
+    }
+
     @PostMapping(value = "/explore/spreadsheet-configs/{id}/duplicate")
     @Operation(summary = "Duplicate a spreadsheet configuration")
     @ApiResponses(value = {@ApiResponse(responseCode = "201", description = "Spreadsheet config has been successfully duplicated")})

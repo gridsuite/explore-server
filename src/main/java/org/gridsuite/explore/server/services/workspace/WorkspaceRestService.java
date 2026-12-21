@@ -57,6 +57,15 @@ public class WorkspaceRestService {
                 .toBodilessEntity();
     }
 
+    public String getWorkspace(UUID workspaceId) {
+        Objects.requireNonNull(workspaceId);
+
+        return restClient.get()
+                .uri(studyConfigServerBaseUri + WORKSPACES_PATH + DELIMITER + "{uuid}", workspaceId)
+                .retrieve()
+                .body(String.class);
+    }
+
     public void delete(UUID workspaceUuid) {
         Objects.requireNonNull(workspaceUuid);
 
