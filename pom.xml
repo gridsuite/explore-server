@@ -53,7 +53,6 @@
         <sonar.organization>gridsuite</sonar.organization>
         <sonar.projectKey>org.gridsuite:explore-server</sonar.projectKey>
         <!-- FIXME remove this in the next gridsuite-dependencies update -->
-        <powsybl-ws-commons.version>1.43.0-SNAPSHOT</powsybl-ws-commons.version>
     </properties>
 
     <build>
