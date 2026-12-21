@@ -539,7 +539,9 @@ public class ExploreService {
             if (userCasesCount >= userMaxAllowedStudiesAndCases) {
                 throw new ExploreException(EXPLORE_MAX_ELEMENTS_EXCEEDED, "max allowed cases reached", Map.of("limit", userMaxAllowedStudiesAndCases));
             }
-            notifyCasesThresholdReached(userCasesCount, userMaxAllowedStudiesAndCases);
+            // we check the user quota before creating the case
+            // so we add one to the user count to get the correct usage percentage
+            notifyCasesThresholdReached(userCasesCount + 1, userMaxAllowedStudiesAndCases);
         }
     }
 
