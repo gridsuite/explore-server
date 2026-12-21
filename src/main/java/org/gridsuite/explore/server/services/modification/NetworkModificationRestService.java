@@ -8,7 +8,7 @@ package org.gridsuite.explore.server.services.modification;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import lombok.Setter;
-import org.gridsuite.explore.server.services.RemoteServicesProperties;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.MediaType;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -42,28 +42,34 @@ public class NetworkModificationRestService {
     private String networkModificationServerBaseUri;
     private final RestClient restClient;
 
-    public NetworkModificationRestService(RestClient restClient, RemoteServicesProperties remoteServicesProperties) {
+    public NetworkModificationRestService(RestClient restClient,
+            @Value("${gridsuite.services.network-modification-server.base-uri:http://network-modification-server/}") String networkModificationServerBaseUri) {
         this.restClient = restClient;
-        this.networkModificationServerBaseUri = remoteServicesProperties.getServiceUri("network-modification-server");
+        this.networkModificationServerBaseUri = networkModificationServerBaseUri;
     }
 
-    public Map<UUID, UUID> duplicateCompositeModifications(List<UUID> modificationUuids) {
+    /**
+     * @param modificationNamesByUuid source composite uuids mapped with the name of their duplicate, null to keep the source name
+     * @return the duplicated composite uuids mapped with their source uuid
+     */
+    public Map<UUID, UUID> duplicateCompositeModifications(Map<UUID, String> modificationNamesByUuid) {
         String path = UriComponentsBuilder.fromPath(DELIMITER + NETWORK_MODIFICATION_API_VERSION + DELIMITER + NETWORK_COMPOSITE_MODIFICATIONS_PATH + DELIMITER + "duplication")
                 .buildAndExpand()
                 .toUriString();
 
         return restClient.post()
-                .uri(networkModificationServerBaseUri + path)
-                .contentType(MediaType.APPLICATION_JSON)
-                .body(modificationUuids)
-                .retrieve()
-                .body(new ParameterizedTypeReference<>() { });
+            .uri(networkModificationServerBaseUri + path)
+            .contentType(MediaType.APPLICATION_JSON)
+            .body(modificationNamesByUuid)
+            .retrieve()
+            .body(new ParameterizedTypeReference<>() { });
     }
 
-    public UUID createCompositeModification(List<UUID> modificationUuids, String compositeModificationName, List<String> rootNetworkTags) {
+    public UUID createCompositeModification(List<UUID> modificationUuids, String compositeModificationName, List<String> rootNetworkTags, String description) {
         String path = UriComponentsBuilder.fromPath(DELIMITER + NETWORK_MODIFICATION_API_VERSION + DELIMITER + NETWORK_COMPOSITE_MODIFICATIONS_PATH)
                 .queryParam(NAME, compositeModificationName)
                 .queryParam(ROOT_NETWORK_TAGS, rootNetworkTags)
+                .queryParam(DESCRIPTION, description)
                 .buildAndExpand()
                 .toUriString();
 

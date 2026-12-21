@@ -7,7 +7,7 @@
 package org.gridsuite.explore.server.services.diagram;
 
 import lombok.Setter;
-import org.gridsuite.explore.server.services.RemoteServicesProperties;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
@@ -31,8 +31,9 @@ public class SingleLineDiagramRestService {
 
     private final RestClient restClient;
 
-    public SingleLineDiagramRestService(RemoteServicesProperties remoteServicesProperties, RestClient restClient) {
-        this.singleLineDiagramServerBaseUri = remoteServicesProperties.getServiceUri("single-line-diagram-server");
+    public SingleLineDiagramRestService(@Value("${gridsuite.services.single-line-diagram-server.base-uri:http://single-line-diagram-server/}") String singleLineDiagramServerBaseUri,
+            RestClient restClient) {
+        this.singleLineDiagramServerBaseUri = singleLineDiagramServerBaseUri;
         this.restClient = restClient;
     }
 

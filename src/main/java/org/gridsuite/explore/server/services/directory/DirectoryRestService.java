@@ -11,7 +11,7 @@ import lombok.Setter;
 import org.gridsuite.explore.server.dto.DirectoryElementStatus;
 import org.gridsuite.explore.server.dto.ElementAttributes;
 import org.gridsuite.explore.server.dto.PermissionDTO;
-import org.gridsuite.explore.server.services.RemoteServicesProperties;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.MediaType;
@@ -62,8 +62,8 @@ public class DirectoryRestService {
 
     public DirectoryRestService(
             RestClient restClient,
-            RemoteServicesProperties remoteServicesProperties) {
-        this.directoryServerBaseUri = remoteServicesProperties.getServiceUri("directory-server");
+            @Value("${gridsuite.services.directory-server.base-uri:http://directory-server/}") String directoryServerBaseUri) {
+        this.directoryServerBaseUri = directoryServerBaseUri;
         this.restClient = restClient;
     }
 
@@ -313,6 +313,20 @@ public class DirectoryRestService {
                 .body(new ParameterizedTypeReference<>() { });
     }
 
+    public Map<String, List<UUID>> getIdsByElementType(List<UUID> ids) {
+        String path = UriComponentsBuilder
+                .fromPath(ELEMENTS_PATH + "/types")
+                .queryParam(PARAM_IDS, ids)
+                .queryParam("strictMode", false)
+                .buildAndExpand()
+                .toUriString();
+
+        return restClient.get()
+                .uri(directoryServerBaseUri + path)
+                .retrieve()
+                .body(new ParameterizedTypeReference<>() { });
+    }
+
     public void updateElement(UUID elementUuid, ElementAttributes elementAttributes) {
         String path = UriComponentsBuilder
                 .fromPath(ELEMENT_PATH)
@@ -386,6 +400,22 @@ public class DirectoryRestService {
                 .body(permissions)
                 .retrieve()
                 .toBodilessEntity();
+    }
+
+    public Map<UUID, PermissionType> getElementsPermissions(Collection<UUID> elementUuids) {
+        if (elementUuids.isEmpty()) {
+            return Map.of();
+        }
+        var path = UriComponentsBuilder.fromPath(DIRECTORIES_SERVER_ROOT_PATH + DELIMITER + "elements/permissions")
+                .queryParam("ids", elementUuids)
+                .buildAndExpand()
+                .toUriString();
+
+        Map<UUID, PermissionType> permissions = restClient.get()
+                .uri(directoryServerBaseUri + path)
+                .retrieve()
+                .body(new ParameterizedTypeReference<>() { });
+        return permissions == null ? Map.of() : permissions;
     }
 
     public void updateElementsStatus(List<UUID> elementUuids, DirectoryElementStatus status) {

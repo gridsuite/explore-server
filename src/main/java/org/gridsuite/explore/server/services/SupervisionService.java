@@ -8,6 +8,7 @@ package org.gridsuite.explore.server.services;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.util.UriComponentsBuilder;
@@ -32,9 +33,9 @@ public class SupervisionService {
     private static final String ELEMENTS_SERVER_ROOT_PATH = DELIMITER + DIRECTORY_SERVER_API_VERSION + DELIMITER + SUPERVISION_PATH + DELIMITER
         + "elements";
 
-    public SupervisionService(ExploreService exploreService, RestClient restClient, RemoteServicesProperties remoteServicesProperties) {
+    public SupervisionService(ExploreService exploreService, RestClient restClient, @Value("${gridsuite.services.directory-server.base-uri:http://directory-server/}") String directoryServerBaseUri) {
         this.exploreService = exploreService;
-        this.directoryServerBaseUri = remoteServicesProperties.getServiceUri("directory-server");
+        this.directoryServerBaseUri = directoryServerBaseUri;
         this.restClient = restClient;
     }
 

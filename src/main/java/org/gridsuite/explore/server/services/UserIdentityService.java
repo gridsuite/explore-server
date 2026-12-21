@@ -11,6 +11,7 @@ import org.gridsuite.explore.server.dto.UsersIdentities;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
@@ -36,8 +37,8 @@ public class UserIdentityService {
     private String userIdentityServerBaseUri;
 
     @Autowired
-    public UserIdentityService(RestClient restClient, RemoteServicesProperties remoteServicesProperties) {
-        this.userIdentityServerBaseUri = remoteServicesProperties.getServiceUri("user-identity-server");
+    public UserIdentityService(RestClient restClient, @Value("${gridsuite.services.user-identity-server.base-uri:http://user-identity-server/}") String userIdentityServerBaseUri) {
+        this.userIdentityServerBaseUri = userIdentityServerBaseUri;
         this.restClient = restClient;
     }
 

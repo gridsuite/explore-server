@@ -7,7 +7,7 @@
 package org.gridsuite.explore.server.services.workspace;
 
 import lombok.Setter;
-import org.gridsuite.explore.server.services.RemoteServicesProperties;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
@@ -30,8 +30,8 @@ public class WorkspaceRestService {
 
     private final RestClient restClient;
 
-    public WorkspaceRestService(RestClient restClient, RemoteServicesProperties remoteServicesProperties) {
-        this.studyConfigServerBaseUri = remoteServicesProperties.getServiceUri("study-config-server");
+    public WorkspaceRestService(RestClient restClient, @Value("${gridsuite.services.study-config-server.base-uri:http://study-config-server/}") String studyConfigServerBaseUri) {
+        this.studyConfigServerBaseUri = studyConfigServerBaseUri;
         this.restClient = restClient;
     }
 
