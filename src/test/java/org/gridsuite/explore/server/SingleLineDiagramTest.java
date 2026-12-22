@@ -38,8 +38,10 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @SpringBootTest
@@ -140,6 +142,19 @@ class SingleLineDiagramTest {
         verify(directoryRestService, times(1)).updateElement(eq(NAD_CONFIG_UUID), elementAttributesCaptor.capture());
         wireMockUtils.verifyPutRequest(stubId, USER_SINGLE_LINE_DIAGRAM_SERVER_BASE_URL + "/" + NAD_CONFIG_UUID, Map.of(), false);
         TestUtils.assertElementUpdatedSent(output, NAD_CONFIG_UUID, USER_ID);
+    }
+
+    @Test
+    void testGetDiagramConfig() throws Exception {
+        String diagramConfig = "{\"voltageLevelIds\":[],\"filterUuid\":\"" + UUID.randomUUID() + "\"}";
+        UUID stubId = wireMockServer.stubFor(WireMock.get(WireMock.urlPathEqualTo(USER_SINGLE_LINE_DIAGRAM_SERVER_BASE_URL + "/" + NAD_CONFIG_UUID))
+                .willReturn(WireMock.okJson(diagramConfig))).getId();
+
+        mockMvc.perform(get(BASE_URL + "/" + NAD_CONFIG_UUID))
+                    .andExpect(status().isOk())
+                    .andExpect(content().json(diagramConfig));
+
+        wireMockUtils.verifyGetRequest(stubId, USER_SINGLE_LINE_DIAGRAM_SERVER_BASE_URL + "/" + NAD_CONFIG_UUID, Map.of(), false);
     }
 
     @Test
