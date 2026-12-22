@@ -8,7 +8,7 @@ package org.gridsuite.explore.server.services.modification;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import lombok.Setter;
-import org.gridsuite.explore.server.services.RemoteServicesProperties;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.MediaType;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -42,9 +42,10 @@ public class NetworkModificationRestService {
     private String networkModificationServerBaseUri;
     private final RestClient restClient;
 
-    public NetworkModificationRestService(RestClient restClient, RemoteServicesProperties remoteServicesProperties) {
+    public NetworkModificationRestService(RestClient restClient,
+            @Value("${gridsuite.services.network-modification-server.base-uri:http://network-modification-server/}") String networkModificationServerBaseUri) {
         this.restClient = restClient;
-        this.networkModificationServerBaseUri = remoteServicesProperties.getServiceUri("network-modification-server");
+        this.networkModificationServerBaseUri = networkModificationServerBaseUri;
     }
 
     /**
