@@ -74,6 +74,19 @@ public class ExploreController {
         return ResponseEntity.ok().body(exploreService.createStudy(studyName, caseInfo, description, parentDirectoryUuid, importParams, duplicateCase));
     }
 
+    @PostMapping(value = "/explore/studies")
+    @Operation(summary = "Create a study from an existing case with loadflow parameters and modifications")
+    @ApiResponses(value = {@ApiResponse(responseCode = "200", description = "Study creation request delegated to study server")})
+    @PreAuthorize("@authorizationService.canWrite(#parentDirectoryUuid) and @authorizationService.canRead(#caseUuid) and @authorizationService.canRead(#loadflowParametersUuid)")
+    public ResponseEntity<UUID> createStudy(@RequestParam("studyName") String studyName,
+                                            @RequestParam("caseUuid") UUID caseUuid,
+                                            @RequestParam("loadflowParametersUuid") UUID loadflowParametersUuid,
+                                            @RequestParam(QUERY_PARAM_PARENT_DIRECTORY_ID) UUID parentDirectoryUuid,
+                                            @RequestBody String modificationInfos) {
+        exploreService.assertCanCreateCase();
+        return ResponseEntity.ok().body(exploreService.createStudy(studyName, caseUuid, loadflowParametersUuid, parentDirectoryUuid, modificationInfos));
+    }
+
     @PostMapping(value = "/explore/studies/{id}/duplicate")
     @Operation(summary = "Duplicate a study")
     @ApiResponses(value = {@ApiResponse(responseCode = "200", description = "Study creation request delegated to study server")})
