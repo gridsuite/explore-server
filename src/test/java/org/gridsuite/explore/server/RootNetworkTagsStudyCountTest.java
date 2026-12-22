@@ -12,7 +12,6 @@ import com.github.tomakehurst.wiremock.WireMockServer;
 import com.github.tomakehurst.wiremock.client.WireMock;
 import com.powsybl.ws.commons.security.AllowAllAuthTestConfiguration;
 import org.gridsuite.explore.server.dto.ElementAttributes;
-import org.gridsuite.explore.server.dto.NodeInfos;
 import org.gridsuite.explore.server.dto.ReferenceAttributes;
 import org.gridsuite.explore.server.dto.ReferenceContainer;
 import org.gridsuite.explore.server.services.directory.DirectoryRestService;
@@ -115,16 +114,10 @@ class RootNetworkTagsStudyCountTest {
                 reference(ReferenceAttributes.ReferenceType.STUDY_NODE, STUDY_1_UUID, NODE_1_UUID),
                 reference(ReferenceAttributes.ReferenceType.STUDY_NODE, STUDY_1_UUID, NODE_1_UUID),
                 // node 2: inside a composite of the node, in the same study as node 1
-                reference(ReferenceAttributes.ReferenceType.STUDY_NODE_NETWORK_MODIFICATION, NODE_2_UUID, UUID.randomUUID()),
+                reference(ReferenceAttributes.ReferenceType.STUDY_NODE, STUDY_1_UUID, NODE_2_UUID),
                 reference(ReferenceAttributes.ReferenceType.STUDY_NODE, STUDY_2_UUID, NODE_3_UUID),
                 // not in a study: ignored
                 reference(ReferenceAttributes.ReferenceType.DIRECTORY_NETWORK_MODIFICATION, UUID.randomUUID(), UUID.randomUUID()));
-        wireMockServer.stubFor(WireMock.get(WireMock.urlPathEqualTo(NODES_INFOS_PATH))
-                .willReturn(WireMock.ok(objectMapper.writeValueAsString(List.of(
-                                new NodeInfos(NODE_1_UUID, "node1", STUDY_1_UUID),
-                                new NodeInfos(NODE_2_UUID, "node2", STUDY_1_UUID),
-                                new NodeInfos(NODE_3_UUID, "node3", STUDY_2_UUID))))
-                        .withHeader("Content-Type", MediaType.APPLICATION_JSON_VALUE)));
         wireMockServer.stubFor(WireMock.post(WireMock.urlPathEqualTo(ROOT_NETWORK_TAGS_PATH))
                 .willReturn(WireMock.ok(objectMapper.writeValueAsString(Map.of(
                                 STUDY_1_UUID, List.of("R1", "R2"),
@@ -134,9 +127,7 @@ class RootNetworkTagsStudyCountTest {
         // each study counts once for each of its tags
         assertEquals(Map.of("R1", 2L, "R2", 1L), getRootNetworkTagsStudyCount());
 
-        // each referenced node is asked once, then each study once
-        wireMockServer.verify(1, WireMock.getRequestedFor(WireMock.urlPathEqualTo(NODES_INFOS_PATH))
-                .withQueryParam("ids", WireMock.havingExactly(NODE_1_UUID.toString(), NODE_2_UUID.toString(), NODE_3_UUID.toString())));
+        wireMockServer.verify(0, WireMock.getRequestedFor(WireMock.urlPathEqualTo(NODES_INFOS_PATH)));
         wireMockServer.verify(1, WireMock.postRequestedFor(WireMock.urlPathEqualTo(ROOT_NETWORK_TAGS_PATH))
                 .withRequestBody(WireMock.equalToJson("[\"" + STUDY_1_UUID + "\", \"" + STUDY_2_UUID + "\"]")));
     }

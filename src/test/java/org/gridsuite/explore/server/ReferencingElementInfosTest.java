@@ -135,17 +135,6 @@ class ReferencingElementInfosTest {
                 .build();
     }
 
-    private static ReferenceAttributes studyNodeNetworkModificationReference() {
-        return ReferenceAttributes.builder()
-                .referenceId(UUID.randomUUID())
-                .referenceType(ReferenceAttributes.ReferenceType.STUDY_NODE_NETWORK_MODIFICATION)
-                .referenceContainer(ReferenceContainer.builder()
-                        .rootContainerId(ReferencingElementInfosTest.NODE_2_UUID)
-                        .containerId(UUID.randomUUID())
-                        .build())
-                .build();
-    }
-
     private static ReferenceAttributes directoryNetworkModificationReference() {
         return ReferenceAttributes.builder()
                 .referenceId(UUID.randomUUID())
@@ -247,8 +236,11 @@ class ReferencingElementInfosTest {
     @Test
     void testGetAllReferencingElements() throws Exception {
         directoryServerStubs.stubElementReferences(SHARED_ELEMENT_UUID,
+                // at the root of node 1
                 studyNodeReference(NODE_1_UUID, STUDY_1_UUID),
-                studyNodeNetworkModificationReference(),
+                // nested in a composite of node 2: same kind of reference
+                studyNodeReference(NODE_2_UUID, STUDY_2_UUID),
+                // in a composite of a directory: not a study, ignored
                 directoryNetworkModificationReference());
         studyServerStubs.stubNodesInfos(
                 new NodeInfos(NODE_1_UUID, "node1", STUDY_1_UUID),
