@@ -8,7 +8,6 @@ package org.gridsuite.explore.server.services.study;
 
 import lombok.Setter;
 import org.apache.commons.lang3.StringUtils;
-import org.gridsuite.explore.server.dto.ModificationInfo;
 import org.gridsuite.explore.server.dto.NodeInfos;
 import org.gridsuite.explore.server.dto.TreeExportInfos;
 import org.springframework.beans.factory.annotation.Value;
@@ -77,7 +76,7 @@ public class StudyRestService {
         request.retrieve().toBodilessEntity();
     }
 
-    public void createStudy(UUID studyUuid, UUID caseUuid, UUID loadflowParametersUuid, List<ModificationInfo> modificationInfos) {
+    public void createStudy(UUID studyUuid, UUID caseUuid, UUID loadflowParametersUuid, String modificationInfos) {
         String path = UriComponentsBuilder.fromPath(DELIMITER + STUDY_SERVER_API_VERSION + "/studies")
                 .queryParam("studyUuid", studyUuid)
                 .queryParam("caseUuid", caseUuid)

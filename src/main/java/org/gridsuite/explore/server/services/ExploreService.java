@@ -151,7 +151,7 @@ public class ExploreService {
         return elementAttributes.getElementUuid();
     }
 
-    public UUID createStudy(String studyName, UUID caseUuid, UUID loadflowParametersUuid, UUID parentDirectoryUuid, List<ModificationInfo> modificationInfos) {
+    public UUID createStudy(String studyName, UUID caseUuid, UUID loadflowParametersUuid, UUID parentDirectoryUuid, String modificationInfos) {
         ElementAttributes elementAttributes = new ElementAttributes(UUID.randomUUID(), studyName, STUDY.name(), 0L, null, CREATING);
 
         studyRestService.createStudy(elementAttributes.getElementUuid(), caseUuid, loadflowParametersUuid, modificationInfos);
