@@ -9,20 +9,23 @@ package org.gridsuite.explore.server;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.github.tomakehurst.wiremock.WireMockServer;
 import com.github.tomakehurst.wiremock.client.WireMock;
+import com.powsybl.ws.commons.security.AllowAllAuthTestConfiguration;
 import org.gridsuite.explore.server.dto.DirectoryElementStatus;
 import org.gridsuite.explore.server.dto.ElementAttributes;
-import org.gridsuite.explore.server.services.DirectoryService;
-import org.gridsuite.explore.server.services.MonitorService;
+import org.gridsuite.explore.server.services.directory.DirectoryRestService;
+import org.gridsuite.explore.server.services.monitor.MonitorRestService;
 import org.gridsuite.explore.server.utils.TestUtils;
 import org.gridsuite.explore.server.utils.WireMockUtils;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Captor;
+import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.cloud.stream.binder.test.OutputDestination;
 import org.springframework.cloud.stream.binder.test.TestChannelBinderConfiguration;
 import org.springframework.context.annotation.Import;
@@ -49,9 +52,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * @author Caroline Jeandat {@literal <caroline.jeandat at rte-france.com>}
  */
 @SpringBootTest
+@ExtendWith(MockitoExtension.class)
 @AutoConfigureMockMvc
 @ContextConfiguration(classes = {ExploreApplication.class, TestChannelBinderConfiguration.class})
-@Import(AllowAllAuthorizationTestConfiguration.class)
+@Import(AllowAllAuthTestConfiguration.class)
 class MonitorTest {
 
     @Autowired
@@ -68,10 +72,10 @@ class MonitorTest {
     private ArgumentCaptor<ElementAttributes> elementAttributesCaptor;
 
     @Autowired
-    private MonitorService monitorService;
+    private MonitorRestService monitorRestService;
 
     @MockitoBean
-    private DirectoryService directoryService;
+    private DirectoryRestService directoryRestService;
 
     @Autowired
     private OutputDestination output;
@@ -96,7 +100,7 @@ class MonitorTest {
         wireMockServer = new WireMockServer(wireMockConfig().dynamicPort());
         wireMockUtils = new WireMockUtils(wireMockServer);
         wireMockServer.start();
-        monitorService.setMonitorServerBaseUri(wireMockServer.baseUrl());
+        monitorRestService.setMonitorServerBaseUri(wireMockServer.baseUrl());
     }
 
     @AfterEach
@@ -125,7 +129,7 @@ class MonitorTest {
         UUID createdProcessConfigId = objectMapper.readValue(result, UUID.class);
 
         assertEquals(ID, createdProcessConfigId);
-        verify(directoryService, times(1)).createElementWithNewName(elementAttributesCaptor.capture(), eq(DIRECTORY_ID), eq(true));
+        verify(directoryRestService, times(1)).createElementWithNewName(elementAttributesCaptor.capture(), eq(DIRECTORY_ID), eq(true));
         assertEquals(ID, elementAttributesCaptor.getValue().getElementUuid());
         wireMockUtils.verifyPostRequest(stubId, URL_PROCESS_CONFIGS, Map.of(), false);
     }
@@ -144,7 +148,7 @@ class MonitorTest {
                 .content(PROCESS_CONFIG))
             .andExpect(status().isInternalServerError());
 
-        verify(directoryService, times(0)).createElementWithNewName(any(ElementAttributes.class), any(UUID.class), any(boolean.class));
+        verify(directoryRestService, times(0)).createElementWithNewName(any(ElementAttributes.class), any(UUID.class), any(boolean.class));
         wireMockUtils.verifyPostRequest(stubId, URL_PROCESS_CONFIGS, Map.of(), false);
     }
 
@@ -192,7 +196,7 @@ class MonitorTest {
                 .content(PROCESS_CONFIG))
             .andExpect(status().isOk());
 
-        verify(directoryService, times(1)).updateElement(eq(ID), elementAttributesCaptor.capture());
+        verify(directoryRestService, times(1)).updateElement(eq(ID), elementAttributesCaptor.capture());
         wireMockUtils.verifyPutRequest(stubId, URL_PROCESS_CONFIGS + "/" + ID, Map.of(), false);
         TestUtils.assertElementUpdatedSent(output, ID, USER_ID);
     }
@@ -210,7 +214,7 @@ class MonitorTest {
                 .content(PROCESS_CONFIG))
             .andExpect(status().isInternalServerError());
 
-        verify(directoryService, times(0)).updateElement(any(UUID.class), any(ElementAttributes.class));
+        verify(directoryRestService, times(0)).updateElement(any(UUID.class), any(ElementAttributes.class));
         wireMockUtils.verifyPutRequest(stubId, URL_PROCESS_CONFIGS + "/" + ID, Map.of(), false);
     }
 
@@ -229,7 +233,7 @@ class MonitorTest {
         UUID duplicatedProcessConfigId = objectMapper.readValue(result, UUID.class);
 
         assertEquals(NEW_ID, duplicatedProcessConfigId);
-        verify(directoryService, times(1)).duplicateElement(ID, NEW_ID, DIRECTORY_ID, CREATED);
+        verify(directoryRestService, times(1)).duplicateElement(ID, NEW_ID, DIRECTORY_ID, CREATED);
         wireMockUtils.verifyPostRequest(stubId, URL_PROCESS_CONFIGS + "/" + ID + "/duplicate", Map.of(), false);
     }
 
@@ -243,7 +247,7 @@ class MonitorTest {
                 .queryParam(QUERY_PARAM_PARENT_DIRECTORY_ID, DIRECTORY_ID.toString()))
             .andExpect(status().isInternalServerError());
 
-        verify(directoryService, times(0)).duplicateElement(any(UUID.class), any(UUID.class), any(UUID.class), any(DirectoryElementStatus.class));
+        verify(directoryRestService, times(0)).duplicateElement(any(UUID.class), any(UUID.class), any(UUID.class), any(DirectoryElementStatus.class));
         wireMockUtils.verifyPostRequest(stubId, URL_PROCESS_CONFIGS + "/" + ID + "/duplicate", Map.of(), false);
     }
 }

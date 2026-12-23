@@ -6,8 +6,11 @@
  */
 package org.gridsuite.explore.server.services;
 
+import org.gridsuite.explore.server.services.directory.DirectoryRestService;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
+import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -24,13 +27,14 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @SpringBootTest
+@ExtendWith(MockitoExtension.class)
 class DirectoryServiceTest {
 
     @MockitoBean
     private RestClient restClient;
 
     @Autowired
-    private DirectoryService directoryService;
+    private DirectoryRestService directoryRestService;
 
     @Test
     void testSearchElementsWithSpecialCharacters() {
@@ -45,7 +49,7 @@ class DirectoryServiceTest {
         when(requestSpec.retrieve()).thenReturn(responseSpec);
         when(responseSpec.body(String.class)).thenReturn("");
 
-        directoryService.searchElements(userInput, directoryUuid);
+        directoryRestService.searchElements(userInput, directoryUuid);
 
         ArgumentCaptor<URI> uriCaptor = ArgumentCaptor.forClass(URI.class);
         verify(requestUriSpec).uri(uriCaptor.capture());

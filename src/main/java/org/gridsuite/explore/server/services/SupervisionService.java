@@ -8,6 +8,7 @@ package org.gridsuite.explore.server.services;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.util.UriComponentsBuilder;
@@ -22,7 +23,7 @@ import java.util.stream.Collectors;
 @Service
 public class SupervisionService {
     private static final Logger LOGGER = LoggerFactory.getLogger(SupervisionService.class);
-    private final DirectoryService directoryService;
+    private final ExploreService exploreService;
     private final String directoryServerBaseUri;
     private final RestClient restClient;
 
@@ -32,16 +33,16 @@ public class SupervisionService {
     private static final String ELEMENTS_SERVER_ROOT_PATH = DELIMITER + DIRECTORY_SERVER_API_VERSION + DELIMITER + SUPERVISION_PATH + DELIMITER
         + "elements";
 
-    public SupervisionService(DirectoryService directoryService, RestClient restClient, RemoteServicesProperties remoteServicesProperties) {
-        this.directoryServerBaseUri = remoteServicesProperties.getServiceUri("directory-server");
-        this.directoryService = directoryService;
+    public SupervisionService(ExploreService exploreService, RestClient restClient, @Value("${gridsuite.services.directory-server.base-uri:http://directory-server/}") String directoryServerBaseUri) {
+        this.exploreService = exploreService;
+        this.directoryServerBaseUri = directoryServerBaseUri;
         this.restClient = restClient;
     }
 
     public void deleteElements(List<UUID> uuids) {
         uuids.forEach(id -> {
             try {
-                directoryService.deleteElement(id);
+                exploreService.delete(id);
             } catch (Exception e) {
                 // if deletion fails (element does not exist, server is down...), the process keeps proceeding to at least delete references in directory-server
                 // orphan elements will be deleted in a dedicated script
