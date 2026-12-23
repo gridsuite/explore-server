@@ -16,7 +16,7 @@ It provides the following capabilities:
 - **Transactional safety with rollback**: when creating an element fails at registration time, the service performs an automatic compensating rollback on the specialist server.
 - **Authorization enforcement**: every mutating endpoint is protected by Spring Security's `@PreAuthorize`, delegating permission checks to the directory-server's permission API.
 - **User quota enforcement**: before creating cases or studies, it checks user quotas (max allowed cases) via user-admin-server and optionally emits threshold-warning notifications.
-- **Directory navigation**: full directory tree operations — root directories, subdirectories, element path resolution, name-collision detection, element search via Elasticsearch (proxied to directory-server), and element moves.
+- **Directory navigation**: full directory tree operations — root directories, subdirectories, element path resolution, name-collision detection, element search via Elasticsearch, and element moves.
 - **Event notifications**: publishes RabbitMQ messages whenever elements or directories are updated.
 - **Async element deletion**: element deletions are executed asynchronously via a dedicated thread pool.
 

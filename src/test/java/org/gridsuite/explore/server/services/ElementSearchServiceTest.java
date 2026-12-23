@@ -20,6 +20,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.*;
 import java.util.stream.StreamSupport;
 
+import static org.gridsuite.explore.server.dto.DirectoryElementType.DIRECTORY;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -32,7 +33,6 @@ class ElementSearchServiceTest {
     public static final String TYPE_02 = "TYPE_02";
     public static final String TYPE_03 = "TYPE_03";
     public static final String TYPE_04 = "TYPE_04";
-    public static final String DIRECTORY = "DIRECTORY";
 
     @Autowired
     ElasticsearchElementsRepository elasticsearchElementsRepository;
@@ -55,7 +55,7 @@ class ElementSearchServiceTest {
                 Instant.now().truncatedTo(ChronoUnit.SECONDS)).build();
         var element2Infos = ElementIndexationInfos.builder().id(UUID.randomUUID()).name("elementName2").type(TYPE_02).parentId(UUID.randomUUID()).subdirectoriesCount(0L).lastModificationDate(
                 Instant.now().truncatedTo(ChronoUnit.SECONDS)).build();
-        var directoryInfos = ElementIndexationInfos.builder().id(UUID.randomUUID()).name("aDirectory").type(DIRECTORY).parentId(UUID.randomUUID()).subdirectoriesCount(0L).lastModificationDate(
+        var directoryInfos = ElementIndexationInfos.builder().id(UUID.randomUUID()).name("aDirectory").type(DIRECTORY.name()).parentId(UUID.randomUUID()).subdirectoriesCount(0L).lastModificationDate(
                 Instant.now().truncatedTo(ChronoUnit.SECONDS)).build();
         var element3Infos = ElementIndexationInfos.builder().id(UUID.randomUUID()).name("elementName3").type(TYPE_03).parentId(UUID.randomUUID()).subdirectoriesCount(0L).lastModificationDate(
                 Instant.now().truncatedTo(ChronoUnit.SECONDS)).build();
@@ -79,7 +79,7 @@ class ElementSearchServiceTest {
 
     @Test
     void searchElementInfos() {
-        var directoryInfos = ElementIndexationInfos.builder().id(UUID.randomUUID()).name("aDirectory").type(DIRECTORY).owner("admin").parentId(UUID.randomUUID()).subdirectoriesCount(
+        var directoryInfos = ElementIndexationInfos.builder().id(UUID.randomUUID()).name("aDirectory").type(DIRECTORY.name()).owner("admin").parentId(UUID.randomUUID()).subdirectoriesCount(
                 0L).lastModificationDate(Instant.now().truncatedTo(ChronoUnit.SECONDS)).build();
         var element1Infos = ElementIndexationInfos.builder().id(UUID.randomUUID()).name("elementName1").type(TYPE_01).owner("admin1").parentId(UUID.randomUUID()).subdirectoriesCount(
                 0L).lastModificationDate(Instant.now().truncatedTo(ChronoUnit.SECONDS)).build();
@@ -158,7 +158,7 @@ class ElementSearchServiceTest {
     }
 
     private ElementIndexationInfos makeElementDir(String name) {
-        return ElementIndexationInfos.builder().id(UUID.randomUUID()).name(name).type(DIRECTORY).owner("admin").parentId(UUID.randomUUID()).subdirectoriesCount(0L).lastModificationDate(
+        return ElementIndexationInfos.builder().id(UUID.randomUUID()).name(name).type(DIRECTORY.name()).owner("admin").parentId(UUID.randomUUID()).subdirectoriesCount(0L).lastModificationDate(
                 Instant.now().truncatedTo(ChronoUnit.SECONDS)).build();
     }
 
