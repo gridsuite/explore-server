@@ -4,11 +4,12 @@
   License, v. 2.0. If a copy of the MPL was not distributed with this
   file, You can obtain one at http://mozilla.org/MPL/2.0/.
  */
-package org.gridsuite.explore.server.services;
+package org.gridsuite.explore.server.services.elasticsearch;
 
 import org.gridsuite.explore.server.dto.elasticsearch.ElementIndexationInfos;
 import org.gridsuite.explore.server.dto.elasticsearch.ElementsIndexationUpdate;
 import org.gridsuite.explore.server.elasticsearch.ElasticsearchElementsRepository;
+import org.gridsuite.explore.server.services.ExploreService;
 import org.springframework.stereotype.Service;
 
 import java.util.*;

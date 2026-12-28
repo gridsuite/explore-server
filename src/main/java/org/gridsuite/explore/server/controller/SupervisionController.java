@@ -13,7 +13,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.apache.hc.core5.http.HttpHost;
 import org.gridsuite.explore.server.ExploreApi;
-import org.gridsuite.explore.server.services.ElementSearchService;
+import org.gridsuite.explore.server.services.elasticsearch.ElementSearchService;
 import org.gridsuite.explore.server.services.SupervisionService;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;

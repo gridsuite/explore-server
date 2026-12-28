@@ -15,7 +15,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import org.gridsuite.explore.server.ExploreApi;
 import org.gridsuite.explore.server.dto.*;
 import org.gridsuite.explore.server.dto.elasticsearch.ElementIndexationInfos;
-import org.gridsuite.explore.server.services.ElementSearchService;
+import org.gridsuite.explore.server.services.elasticsearch.ElementSearchService;
 import org.gridsuite.explore.server.services.ExploreService;
 import org.gridsuite.explore.server.services.StudyImportService;
 import org.gridsuite.explore.server.services.directory.DirectoryRestService;

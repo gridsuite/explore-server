@@ -9,6 +9,7 @@ package org.gridsuite.explore.server.services;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.gridsuite.explore.server.dto.elasticsearch.ElementsIndexationUpdate;
+import org.gridsuite.explore.server.services.elasticsearch.ElementIndexationService;
 import org.springframework.context.annotation.Bean;
 import org.springframework.messaging.Message;
 import org.springframework.stereotype.Service;
