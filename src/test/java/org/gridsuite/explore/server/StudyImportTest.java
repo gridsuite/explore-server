@@ -129,7 +129,7 @@ class StudyImportTest {
                 .willReturn(aResponse().withStatus(200).withHeader("Content-Type", "application/json")
                         .withBody(objectMapper.writeValueAsString(new ElementAttributes(UUID.randomUUID(), STUDY_NAME, "DIRECTORY", USER_ID, 0L, null)))));
         wireMockServer.stubFor(get(urlPathMatching("/v1/cases-alert-threshold"))
-                .willReturn(aResponse().withStatus(200).withHeader("Content-Type", "application/json").withBody("10")));
+                .willReturn(aResponse().withStatus(200).withHeader("Content-Type", "application/json").withBody("80")));
         // Stub user-admin-server quota state
         wireMockServer.stubFor(get(urlPathMatching("/v1/users/.*/quota/state"))
                 .willReturn(aResponse().withStatus(200).withHeader("Content-Type", "application/json")
