@@ -2,7 +2,7 @@ package org.gridsuite.explore.server;
 
 import org.gridsuite.explore.server.dto.ElementAttributes;
 import org.gridsuite.explore.server.dto.elasticsearch.ElementIndexationInfos;
-import org.gridsuite.explore.server.elasticsearch.ElasticsearchElementsRepository;
+import org.gridsuite.explore.server.elasticsearch.ElementIndexationRepository;
 import org.gridsuite.explore.server.services.ExploreService;
 import org.gridsuite.explore.server.services.SupervisionService;
 import org.gridsuite.explore.server.services.directory.DirectoryService;
@@ -41,7 +41,7 @@ class SupervisionTest {
     private RestClient restClient;
 
     @MockitoBean
-    private ElasticsearchElementsRepository elasticsearchElementsRepository;
+    private ElementIndexationRepository elasticsearchElementsRepository;
 
     @MockitoBean
     private ElasticsearchOperations elasticsearchOperations;

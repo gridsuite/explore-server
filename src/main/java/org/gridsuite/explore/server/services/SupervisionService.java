@@ -7,7 +7,7 @@
 package org.gridsuite.explore.server.services;
 
 import org.gridsuite.explore.server.dto.elasticsearch.ElementIndexationInfos;
-import org.gridsuite.explore.server.elasticsearch.ElasticsearchElementsRepository;
+import org.gridsuite.explore.server.elasticsearch.ElementIndexationRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -32,7 +32,7 @@ public class SupervisionService {
     private final ExploreService exploreService;
     private final String directoryServerBaseUri;
     private final RestClient restClient;
-    private final ElasticsearchElementsRepository elasticsearchElementsRepository;
+    private final ElementIndexationRepository elasticsearchElementsRepository;
     private final ElasticsearchOperations elasticsearchOperations;
 
     private static final String DIRECTORY_SERVER_API_VERSION = "v1";
@@ -44,7 +44,7 @@ public class SupervisionService {
 
     public SupervisionService(ExploreService exploreService,
                               RestClient restClient,
-                              ElasticsearchElementsRepository elasticsearchElementsRepository,
+                              ElementIndexationRepository elasticsearchElementsRepository,
                               ElasticsearchOperations elasticsearchOperations,
                              @Value("${gridsuite.services.directory-server.base-uri:http://directory-server/}") String directoryServerBaseUri) {
         this.exploreService = exploreService;

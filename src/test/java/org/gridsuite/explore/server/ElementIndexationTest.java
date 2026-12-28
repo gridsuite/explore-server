@@ -9,7 +9,7 @@ package org.gridsuite.explore.server;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.gridsuite.explore.server.dto.elasticsearch.ElementIndexationInfos;
 import org.gridsuite.explore.server.dto.elasticsearch.ElementsIndexationUpdate;
-import org.gridsuite.explore.server.elasticsearch.ElasticsearchElementsRepository;
+import org.gridsuite.explore.server.elasticsearch.ElementIndexationRepository;
 import org.gridsuite.explore.server.services.elasticsearch.ElementSearchService;
 import org.gridsuite.explore.server.services.modification.NetworkModificationRestService;
 import org.junit.jupiter.api.BeforeEach;
@@ -49,7 +49,7 @@ class ElementIndexationTest {
     private ObjectMapper objectMapper;
 
     @Autowired
-    private ElasticsearchElementsRepository elasticsearchElementsRepository;
+    private ElementIndexationRepository elasticsearchElementsRepository;
 
     @Autowired
     private ElementSearchService elementSearchService;

@@ -7,7 +7,7 @@
 package org.gridsuite.explore.server.utils.elasticsearch;
 
 import co.elastic.clients.transport.rest5_client.low_level.Rest5Client;
-import org.gridsuite.explore.server.elasticsearch.ElasticsearchElementsRepository;
+import org.gridsuite.explore.server.elasticsearch.ElementIndexationRepository;
 import org.mockito.Mockito;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
@@ -38,8 +38,8 @@ public @interface DisableElasticsearch {
         }
 
         @Bean
-        public ElasticsearchElementsRepository elasticsearchElementsRepository() {
-            return Mockito.mock(ElasticsearchElementsRepository.class);
+        public ElementIndexationRepository elasticsearchElementsRepository() {
+            return Mockito.mock(ElementIndexationRepository.class);
         }
 
         @Bean

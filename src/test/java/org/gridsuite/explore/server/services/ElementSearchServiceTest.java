@@ -7,7 +7,7 @@
 package org.gridsuite.explore.server.services;
 
 import org.gridsuite.explore.server.dto.elasticsearch.ElementIndexationInfos;
-import org.gridsuite.explore.server.elasticsearch.ElasticsearchElementsRepository;
+import org.gridsuite.explore.server.elasticsearch.ElementIndexationRepository;
 import org.gridsuite.explore.server.services.elasticsearch.ElementSearchService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -36,7 +36,7 @@ class ElementSearchServiceTest {
     public static final String TYPE_04 = "TYPE_04";
 
     @Autowired
-    ElasticsearchElementsRepository elasticsearchElementsRepository;
+    ElementIndexationRepository elasticsearchElementsRepository;
 
     @Autowired
     ElementSearchService elementSearchService;

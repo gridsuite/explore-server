@@ -14,5 +14,5 @@ import java.util.UUID;
 /**
  * @author Mathieu Deharbe <mathieu.deharbe at rte-france.com>
  */
-public interface ElasticsearchElementsRepository extends ElasticsearchRepository<ElementIndexationInfos, UUID> {
+public interface ElementIndexationRepository extends ElasticsearchRepository<ElementIndexationInfos, UUID> {
 }

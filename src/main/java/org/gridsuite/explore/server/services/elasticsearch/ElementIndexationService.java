@@ -8,7 +8,7 @@ package org.gridsuite.explore.server.services.elasticsearch;
 
 import org.gridsuite.explore.server.dto.elasticsearch.ElementIndexationInfos;
 import org.gridsuite.explore.server.dto.elasticsearch.ElementsIndexationUpdate;
-import org.gridsuite.explore.server.elasticsearch.ElasticsearchElementsRepository;
+import org.gridsuite.explore.server.elasticsearch.ElementIndexationRepository;
 import org.gridsuite.explore.server.services.ExploreService;
 import org.springframework.stereotype.Service;
 
@@ -23,11 +23,11 @@ import java.util.stream.Collectors;
 @Service
 public class ElementIndexationService {
 
-    private final ElasticsearchElementsRepository elasticsearchElementsRepository;
+    private final ElementIndexationRepository elasticsearchElementsRepository;
 
     private final ExploreService exploreService;
 
-    public ElementIndexationService(ElasticsearchElementsRepository elasticsearchElementsRepository, ExploreService exploreService) {
+    public ElementIndexationService(ElementIndexationRepository elasticsearchElementsRepository, ExploreService exploreService) {
         this.elasticsearchElementsRepository = elasticsearchElementsRepository;
         this.exploreService = exploreService;
     }

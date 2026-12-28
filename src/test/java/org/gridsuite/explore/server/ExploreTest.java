@@ -22,7 +22,7 @@ import okhttp3.HttpUrl;
 import okio.ByteString;
 import org.gridsuite.explore.server.dto.*;
 import org.gridsuite.explore.server.dto.elasticsearch.ElementIndexationInfos;
-import org.gridsuite.explore.server.elasticsearch.ElasticsearchElementsRepository;
+import org.gridsuite.explore.server.elasticsearch.ElementIndexationRepository;
 import org.gridsuite.explore.server.services.*;
 import org.gridsuite.explore.server.services.cases.CaseRestService;
 import org.gridsuite.explore.server.services.contingency.ContingencyListRestService;
@@ -198,7 +198,7 @@ class ExploreTest {
     @Autowired
     private ObjectMapper mapper;
     @Autowired
-    private ElasticsearchElementsRepository elasticsearchElementsRepository;
+    private ElementIndexationRepository elasticsearchElementsRepository;
     @Autowired
     private UserAdminService userAdminService;
     @Autowired
