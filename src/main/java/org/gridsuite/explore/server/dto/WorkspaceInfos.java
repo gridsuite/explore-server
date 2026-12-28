@@ -6,6 +6,7 @@
  */
 package org.gridsuite.explore.server.dto;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.databind.JsonNode;
 
 import java.util.List;
@@ -13,5 +14,6 @@ import java.util.List;
 /**
  * @author Maissa Souissi <maissa.souissi at rte-france.com>
  */
-public record WorkspaceInfos(String name, List<JsonNode> panels) {
+@JsonInclude(JsonInclude.Include.NON_NULL)
+public record WorkspaceInfos(String name, List<JsonNode> panels, List<ExportedElementInfos> filters) {
 }

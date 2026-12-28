@@ -454,7 +454,7 @@ public class ExploreController {
     }
 
     @GetMapping(value = "/explore/workspaces/{id}", produces = MediaType.APPLICATION_JSON_VALUE)
-    @Operation(summary = "Get a workspace with the content of its NAD configs")
+    @Operation(summary = "Get a workspace with the content of its NAD configs and of their filters")
     @ApiResponses(value = {@ApiResponse(responseCode = "200", description = "The self-contained workspace")})
     @PreAuthorize("@authorizationService.canRead(#id)")
     public ResponseEntity<WorkspaceInfos> getWorkspace(@PathVariable("id") UUID id) {
@@ -462,7 +462,7 @@ public class ExploreController {
     }
 
     @PostMapping(value = "/explore/workspaces", params = "!workspaceId", consumes = MediaType.APPLICATION_JSON_VALUE)
-    @Operation(summary = "Create a workspace from its content")
+    @Operation(summary = "Create a workspace from its content, creating again its filters that no longer exist")
     @ApiResponses(value = {@ApiResponse(responseCode = "201", description = "Workspace created"),
         @ApiResponse(responseCode = "400", description = "Invalid workspace")})
     @PreAuthorize("@authorizationService.canWrite(#parentDirectoryUuid)")
