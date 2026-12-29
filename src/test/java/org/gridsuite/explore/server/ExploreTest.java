@@ -198,7 +198,7 @@ class ExploreTest {
     @Autowired
     private ObjectMapper mapper;
     @Autowired
-    private ElementIndexationRepository elasticsearchElementsRepository;
+    private ElementIndexationRepository elementIndexationRepository;
     @Autowired
     private UserAdminService userAdminService;
     @Autowired
@@ -1707,10 +1707,10 @@ class ExploreTest {
 
     @Test
     void testSearchElement() throws Exception {
-        elasticsearchElementsRepository.deleteAll();
+        elementIndexationRepository.deleteAll();
         UUID searchedElementUuid = UUID.randomUUID();
         UUID parentUuid = UUID.randomUUID();
-        elasticsearchElementsRepository.saveAll(List.of(
+        elementIndexationRepository.saveAll(List.of(
             ElementIndexationInfos.builder().id(searchedElementUuid).name("searchedElement").type("STUDY").owner(USER1).parentId(parentUuid)
                 .lastModificationDate(Instant.now()).pathUuid(List.of(parentUuid)).pathName(List.of("parent")).build(),
             ElementIndexationInfos.builder().id(UUID.randomUUID()).name("otherElement").type("STUDY").owner(USER1).parentId(parentUuid)
@@ -1723,7 +1723,7 @@ class ExploreTest {
         assertEquals(1, foundElements.size());
         assertEquals(searchedElementUuid.toString(), foundElements.get(0).get("id").asText());
         assertEquals(List.of("parent"), mapper.convertValue(foundElements.get(0).get("pathName"), new TypeReference<List<String>>() { }));
-        elasticsearchElementsRepository.deleteAll();
+        elementIndexationRepository.deleteAll();
     }
 
     @Test

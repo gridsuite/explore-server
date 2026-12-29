@@ -23,23 +23,23 @@ import java.util.stream.Collectors;
 @Service
 public class ElementIndexationService {
 
-    private final ElementIndexationRepository elasticsearchElementsRepository;
+    private final ElementIndexationRepository elementIndexationRepository;
 
     private final ExploreService exploreService;
 
-    public ElementIndexationService(ElementIndexationRepository elasticsearchElementsRepository, ExploreService exploreService) {
-        this.elasticsearchElementsRepository = elasticsearchElementsRepository;
+    public ElementIndexationService(ElementIndexationRepository elementIndexationRepository, ExploreService exploreService) {
+        this.elementIndexationRepository = elementIndexationRepository;
         this.exploreService = exploreService;
     }
 
     public void updateIndex(ElementsIndexationUpdate elementsIndexationUpdate) {
         List<ElementIndexationInfos> elementsToIndex = elementsIndexationUpdate.elementsToIndex();
         if (elementsToIndex != null && !elementsToIndex.isEmpty()) {
-            elasticsearchElementsRepository.saveAll(toIndexedElements(elementsToIndex));
+            elementIndexationRepository.saveAll(toIndexedElements(elementsToIndex));
         }
         List<UUID> elementsUuidsToDelete = elementsIndexationUpdate.elementsUuidsToDelete();
         if (elementsUuidsToDelete != null && !elementsUuidsToDelete.isEmpty()) {
-            elasticsearchElementsRepository.deleteAllById(elementsUuidsToDelete);
+            elementIndexationRepository.deleteAllById(elementsUuidsToDelete);
         }
     }
 

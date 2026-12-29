@@ -41,7 +41,7 @@ class SupervisionTest {
     private RestClient restClient;
 
     @MockitoBean
-    private ElementIndexationRepository elasticsearchElementsRepository;
+    private ElementIndexationRepository elementIndexationRepository;
 
     @MockitoBean
     private ElasticsearchOperations elasticsearchOperations;
@@ -79,9 +79,9 @@ class SupervisionTest {
 
     @Test
     void testGetElementInfosCount() {
-        when(elasticsearchElementsRepository.count()).thenReturn(4L);
+        when(elementIndexationRepository.count()).thenReturn(4L);
         assertEquals(4, supervisionService.getIndexedElementsCount());
-        verify(elasticsearchElementsRepository, times(1)).count();
+        verify(elementIndexationRepository, times(1)).count();
     }
 
     @Test
@@ -141,7 +141,7 @@ class SupervisionTest {
     void verifyNoMoreInteractionsMocks() {
         verifyNoMoreInteractions(restClient);
         verifyNoMoreInteractions(directoryService);
-        verifyNoMoreInteractions(elasticsearchElementsRepository);
+        verifyNoMoreInteractions(elementIndexationRepository);
         verifyNoMoreInteractions(elasticsearchOperations);
         verifyNoMoreInteractions(indexOperations);
     }

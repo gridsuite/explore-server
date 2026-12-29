@@ -32,7 +32,7 @@ public class SupervisionService {
     private final ExploreService exploreService;
     private final String directoryServerBaseUri;
     private final RestClient restClient;
-    private final ElementIndexationRepository elasticsearchElementsRepository;
+    private final ElementIndexationRepository elementIndexationRepository;
     private final ElasticsearchOperations elasticsearchOperations;
 
     private static final String DIRECTORY_SERVER_API_VERSION = "v1";
@@ -44,13 +44,13 @@ public class SupervisionService {
 
     public SupervisionService(ExploreService exploreService,
                               RestClient restClient,
-                              ElementIndexationRepository elasticsearchElementsRepository,
+                              ElementIndexationRepository elementIndexationRepository,
                               ElasticsearchOperations elasticsearchOperations,
                              @Value("${gridsuite.services.directory-server.base-uri:http://directory-server/}") String directoryServerBaseUri) {
         this.exploreService = exploreService;
         this.directoryServerBaseUri = directoryServerBaseUri;
         this.restClient = restClient;
-        this.elasticsearchElementsRepository = elasticsearchElementsRepository;
+        this.elementIndexationRepository = elementIndexationRepository;
         this.elasticsearchOperations = elasticsearchOperations;
     }
 
@@ -83,7 +83,7 @@ public class SupervisionService {
     }
 
     public long getIndexedElementsCount() {
-        return elasticsearchElementsRepository.count();
+        return elementIndexationRepository.count();
     }
 
     public void recreateElementsIndex() {

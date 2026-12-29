@@ -38,7 +38,7 @@ public @interface DisableElasticsearch {
         }
 
         @Bean
-        public ElementIndexationRepository elasticsearchElementsRepository() {
+        public ElementIndexationRepository elementIndexationRepository() {
             return Mockito.mock(ElementIndexationRepository.class);
         }
 

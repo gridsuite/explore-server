@@ -36,13 +36,13 @@ class ElementSearchServiceTest {
     public static final String TYPE_04 = "TYPE_04";
 
     @Autowired
-    ElementIndexationRepository elasticsearchElementsRepository;
+    ElementIndexationRepository elementIndexationRepository;
 
     @Autowired
     ElementSearchService elementSearchService;
 
     private void cleanDB() {
-        elasticsearchElementsRepository.deleteAll();
+        elementIndexationRepository.deleteAll();
     }
 
     @BeforeEach
@@ -63,19 +63,19 @@ class ElementSearchServiceTest {
 
         // Add
         List<ElementIndexationInfos> infos = List.of(element1Infos, element2Infos, directoryInfos, element3Infos);
-        elasticsearchElementsRepository.saveAll(infos);
-        List<ElementIndexationInfos> infosDB = new ArrayList<>(StreamSupport.stream(elasticsearchElementsRepository.findAll().spliterator(), false).toList());
+        elementIndexationRepository.saveAll(infos);
+        List<ElementIndexationInfos> infosDB = new ArrayList<>(StreamSupport.stream(elementIndexationRepository.findAll().spliterator(), false).toList());
         assertEquals(4, infosDB.size());
         assertEquals(infos, infosDB);
 
         // Modify
         element1Infos.setName("newName");
-        elasticsearchElementsRepository.save(element1Infos);
-        assertEquals(element1Infos, elasticsearchElementsRepository.findById(element1Infos.getId()).orElseThrow());
+        elementIndexationRepository.save(element1Infos);
+        assertEquals(element1Infos, elementIndexationRepository.findById(element1Infos.getId()).orElseThrow());
 
         // Delete
-        elasticsearchElementsRepository.deleteAll();
-        assertEquals(0, elasticsearchElementsRepository.count());
+        elementIndexationRepository.deleteAll();
+        assertEquals(0, elementIndexationRepository.count());
     }
 
     @Test
@@ -92,7 +92,7 @@ class ElementSearchServiceTest {
                 0L).lastModificationDate(Instant.now().truncatedTo(ChronoUnit.SECONDS)).build();
 
         List<ElementIndexationInfos> infos = List.of(directoryInfos, element2Infos, element1Infos, element4Infos, element3Infos);
-        elasticsearchElementsRepository.saveAll(infos);
+        elementIndexationRepository.saveAll(infos);
 
         Set<ElementIndexationInfos> hits = new HashSet<>(elementSearchService.searchElements("a", "", PageRequest.of(0, 10)).stream().toList());
         assertEquals(4, hits.size());
@@ -117,7 +117,7 @@ class ElementSearchServiceTest {
         for (int i = 0; i < 20; i++) {
             elements.add(createElements("filter" + i));
         }
-        elasticsearchElementsRepository.saveAll(elements);
+        elementIndexationRepository.saveAll(elements);
         Page<ElementIndexationInfos> pagedHits = elementSearchService.searchElements("filter", "", PageRequest.of(0, 10));
         assertEquals(20, pagedHits.getTotalElements());
         assertEquals(10, pagedHits.getContent().size());
@@ -128,7 +128,7 @@ class ElementSearchServiceTest {
         var studyInfos = ElementIndexationInfos.builder().id(UUID.randomUUID()).name("s+Ss+ss'sp&pn(n n)ne{e e}et<t t>te|eh-ht.th/hl\\lk[k k]k")
                 .type(TYPE_01).owner("admin1").parentId(UUID.randomUUID())
                 .subdirectoriesCount(0L).lastModificationDate(Instant.now().truncatedTo(ChronoUnit.SECONDS)).build();
-        elasticsearchElementsRepository.saveAll(List.of(studyInfos));
+        elementIndexationRepository.saveAll(List.of(studyInfos));
 
         testNameFullAscii("s+S");
         testNameFullAscii("s+s");
@@ -214,12 +214,12 @@ class ElementSearchServiceTest {
         var commonFile5 = makeElementFile("common_file", allDirs.get("sub_sub_directory3_1").getId());
         var commonFile6 = makeElementFile("common_file", allDirs.get("sub_sub_directory3_2").getId());
 
-        elasticsearchElementsRepository.saveAll(allDirs.values().stream().toList());
+        elementIndexationRepository.saveAll(allDirs.values().stream().toList());
         List<ElementIndexationInfos> infos = List.of(
                 file1, file2, file3,
                 commonFile1, commonFile2, commonFile3, commonFile4, commonFile5, commonFile6);
 
-        elasticsearchElementsRepository.saveAll(infos);
+        elementIndexationRepository.saveAll(infos);
 
         return allDirs;
     }
@@ -272,7 +272,7 @@ class ElementSearchServiceTest {
         var newFile1 = makeElementFile("new-file", allDirs.get("sub_directory2").getId());
         var newFile2 = makeElementFile("new-file", allDirs.get("sub_sub_directory2_2").getId());
         var newFile3 = makeElementFile("new-file", allDirs.get("sub_sub_directory3_1").getId());
-        elasticsearchElementsRepository.saveAll(List.of(newFile1, newFile2, newFile3));
+        elementIndexationRepository.saveAll(List.of(newFile1, newFile2, newFile3));
 
         //we want to have the files in the current directory if any
         // then the files in the path of the current directory (sub directories and parent directories)
@@ -303,7 +303,7 @@ class ElementSearchServiceTest {
         var newFile = makeElementFile(fileName, allDirs.get("sub_sub_directory1_2").getId());
         var newFile1 = makeElementFile(fileName + "1", allDirs.get("sub_sub_directory1_2").getId());
         var newFile2 = makeElementFile("1" + fileName + "2", allDirs.get("sub_sub_directory1_2").getId());
-        elasticsearchElementsRepository.saveAll(List.of(newFile, newFile2, newFile1));
+        elementIndexationRepository.saveAll(List.of(newFile, newFile2, newFile1));
         List<ElementIndexationInfos> hitsFile = elementSearchService.searchElements(fileName, currentDirUuid.toString(), PageRequest.of(0, 10)).stream().toList();
         assertEquals(3, hitsFile.size());
         assertEquals(fileName, hitsFile.get(0).getName());
@@ -330,7 +330,7 @@ class ElementSearchServiceTest {
         var newFile2 = makeElementFile("new-file-Ok", allDirs.get("sub_directory2").getId());
         var bNewFile = makeElementFile("bnew-filebbbb", allDirs.get("sub_directory2").getId());
         var testNewFile = makeElementFile("test-new-file", allDirs.get("sub_directory2").getId());
-        elasticsearchElementsRepository.saveAll(List.of(bNewFile, newFile2, anewFile1, testNewFile));
+        elementIndexationRepository.saveAll(List.of(bNewFile, newFile2, anewFile1, testNewFile));
 
         //we want to have the files in the current directory if any
         // then the files in the path of the current directory (sub directories and parent directories)

@@ -49,7 +49,7 @@ class ElementIndexationTest {
     private ObjectMapper objectMapper;
 
     @Autowired
-    private ElementIndexationRepository elasticsearchElementsRepository;
+    private ElementIndexationRepository elementIndexationRepository;
 
     @Autowired
     private ElementSearchService elementSearchService;
@@ -59,7 +59,7 @@ class ElementIndexationTest {
 
     @BeforeEach
     void setUp() {
-        elasticsearchElementsRepository.deleteAll();
+        elementIndexationRepository.deleteAll();
     }
 
     @Test
@@ -100,9 +100,9 @@ class ElementIndexationTest {
             .map(ElementIndexationInfos::getId).toList());
 
         sendIndexation(new ElementsIndexationUpdate(List.of(), List.of(modificationUuid, studyUuid)));
-        assertTrue(elasticsearchElementsRepository.findById(modificationUuid).isEmpty());
-        assertTrue(elasticsearchElementsRepository.findById(studyUuid).isEmpty());
-        assertEquals(1, elasticsearchElementsRepository.count());
+        assertTrue(elementIndexationRepository.findById(modificationUuid).isEmpty());
+        assertTrue(elementIndexationRepository.findById(studyUuid).isEmpty());
+        assertEquals(1, elementIndexationRepository.count());
     }
 
     private void sendIndexation(ElementsIndexationUpdate elementsIndexationUpdate) throws Exception {
@@ -110,7 +110,7 @@ class ElementIndexationTest {
     }
 
     private ElementIndexationInfos getIndexedElement(UUID uuid) {
-        return elasticsearchElementsRepository.findById(uuid).orElseThrow(() -> new AssertionError("element " + uuid + " should be indexed"));
+        return elementIndexationRepository.findById(uuid).orElseThrow(() -> new AssertionError("element " + uuid + " should be indexed"));
     }
 
     private static ElementIndexationInfos elementInfos(UUID uuid, String name, String type, List<UUID> pathUuid, List<String> pathName) {
