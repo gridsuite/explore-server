@@ -6,6 +6,7 @@
  */
 package org.gridsuite.explore.server.services.diagram;
 
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import lombok.Setter;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.MediaType;
@@ -53,7 +54,7 @@ public class SingleLineDiagramRestService {
                 .body(UUID.class);
     }
 
-    public String getDiagramConfig(UUID configUuid) {
+    public ObjectNode getDiagramConfig(UUID configUuid) {
         Objects.requireNonNull(configUuid);
 
         var path = UriComponentsBuilder
@@ -64,7 +65,7 @@ public class SingleLineDiagramRestService {
         return restClient.get()
                 .uri(singleLineDiagramServerBaseUri + path)
                 .retrieve()
-                .body(String.class);
+                .body(ObjectNode.class);
     }
 
     public UUID duplicateDiagramConfig(UUID sourceUuid) {

@@ -6,6 +6,7 @@
  */
 package org.gridsuite.explore.server.controller;
 
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.powsybl.ws.commons.security.PermissionType;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -14,6 +15,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.gridsuite.explore.server.ExploreApi;
 import org.gridsuite.explore.server.dto.*;
+import org.gridsuite.explore.server.services.DiagramConfigImportExportService;
 import org.gridsuite.explore.server.services.ExploreService;
 import org.gridsuite.explore.server.services.StudyImportService;
 import org.gridsuite.explore.server.services.directory.DirectoryRestService;
@@ -51,11 +53,14 @@ public class ExploreController {
     private final ExploreService exploreService;
     private final DirectoryRestService directoryRestService;
     private final StudyImportService studyImportService;
+    private final DiagramConfigImportExportService diagramConfigImportExportService;
 
-    public ExploreController(ExploreService exploreService, DirectoryRestService directoryRestService, StudyImportService studyImportService) {
+    public ExploreController(ExploreService exploreService, DirectoryRestService directoryRestService, StudyImportService studyImportService,
+                             DiagramConfigImportExportService diagramConfigImportExportService) {
         this.exploreService = exploreService;
         this.directoryRestService = directoryRestService;
         this.studyImportService = studyImportService;
+        this.diagramConfigImportExportService = diagramConfigImportExportService;
     }
 
     @PostMapping(value = "/explore/studies/{studyName}/cases/{caseUuid}")
@@ -286,22 +291,22 @@ public class ExploreController {
     }
 
     @PostMapping(value = "/explore/diagram-config", consumes = MediaType.APPLICATION_JSON_VALUE)
-    @Operation(summary = "create diagram config")
+    @Operation(summary = "Create a diagram config, creating again its exported filters that no longer exist")
     @ApiResponses(value = {@ApiResponse(responseCode = "200", description = "diagram config creation request delegated to corresponding server")})
     @PreAuthorize("@authorizationService.canWrite(#parentDirectoryUuid)")
-    public ResponseEntity<UUID> createDiagramConfig(@RequestBody String diagramConfig,
+    public ResponseEntity<UUID> createDiagramConfig(@RequestBody ObjectNode diagramConfig,
                                                     @RequestParam("name") String diagramConfigName,
                                                     @RequestParam(QUERY_PARAM_DESCRIPTION) String description,
                                                     @RequestParam(QUERY_PARAM_PARENT_DIRECTORY_ID) UUID parentDirectoryUuid) {
-        return ResponseEntity.ok().body(exploreService.createDiagramConfig(diagramConfig, diagramConfigName, description, parentDirectoryUuid));
+        return ResponseEntity.ok().body(diagramConfigImportExportService.importDiagramConfig(diagramConfig, diagramConfigName, description, parentDirectoryUuid));
     }
 
     @GetMapping(value = "/explore/diagram-config/{id}", produces = MediaType.APPLICATION_JSON_VALUE)
-    @Operation(summary = "Get a diagram config")
+    @Operation(summary = "Get a diagram config with the content of its filters")
     @ApiResponses(value = {@ApiResponse(responseCode = "200", description = "The diagram config")})
     @PreAuthorize("@authorizationService.canRead(#id)")
-    public ResponseEntity<String> getDiagramConfig(@PathVariable("id") UUID id) {
-        return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON).body(exploreService.getDiagramConfig(id));
+    public ResponseEntity<ObjectNode> getDiagramConfig(@PathVariable("id") UUID id) {
+        return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON).body(diagramConfigImportExportService.exportDiagramConfig(id));
     }
 
     @PostMapping(value = "/explore/diagram-config/{id}/duplicate")
