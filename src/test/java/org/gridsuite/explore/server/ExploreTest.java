@@ -817,6 +817,29 @@ class ExploreTest {
     }
 
     @Test
+    @WithMockUser(username = USER1)
+    @UsesWireMock
+    void testGetParametersUsesProvidedTypeToSelectServer() throws Exception {
+        String parameters = "{\"value\":42}";
+        wireMockServer.stubFor(WireMock.get(WireMock.urlPathEqualTo("/v1/parameters/" + PARAMETERS_UUID))
+                .willReturn(WireMock.okJson(parameters)));
+        MapPropertySource loadflowServerPropertySource = new MapPropertySource("loadflow-server-test", Map.of(
+                "gridsuite.services.loadflow-server.base-uri", wireMockServer.baseUrl()));
+        environment.getPropertySources().addFirst(loadflowServerPropertySource);
+        try {
+            mockMvc.perform(get("/v1/explore/parameters/{parameterUuid}", PARAMETERS_UUID)
+                            .param("type", ParametersType.LOADFLOW_PARAMETERS.name()))
+                    .andExpect(status().isOk())
+                    .andExpect(content().contentType(MediaType.APPLICATION_JSON))
+                    .andExpect(content().json(parameters));
+
+            wireMockServer.verify(1, WireMock.getRequestedFor(WireMock.urlPathEqualTo("/v1/parameters/" + PARAMETERS_UUID)));
+        } finally {
+            environment.getPropertySources().remove(loadflowServerPropertySource.getName());
+        }
+    }
+
+    @Test
     void testUpdateParameters() throws Exception {
         output.clear();
         mockMvc.perform(put("/v1/explore/parameters/{id}?name={name}&description={description}&type={type}&parentDirectoryUuid={parentDirectoryUuid}",

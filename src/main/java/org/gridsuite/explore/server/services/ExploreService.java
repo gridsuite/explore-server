@@ -392,6 +392,10 @@ public class ExploreService {
         return parametersUuid;
     }
 
+    public String getParameters(UUID parametersUuid, ParametersType parametersType) {
+        return parametersRestService.getParameters(parametersUuid, parametersType);
+    }
+
     public void updateParameters(UUID id, String parameters, ParametersType parametersType, String name, String description) {
         parametersRestService.updateParameters(id, parameters, parametersType);
         updateElementNameAndDescription(id, name, description);

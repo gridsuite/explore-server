@@ -294,10 +294,19 @@ public class ExploreController {
     @PreAuthorize("@authorizationService.canWrite(#parentDirectoryUuid)")
     public ResponseEntity<UUID> createParameters(@RequestBody String parameters,
                                              @RequestParam("name") String parametersName,
-                                             @RequestParam(name = QUERY_PARAM_TYPE, defaultValue = "") ParametersType parametersType,
+                                             @RequestParam(name = QUERY_PARAM_TYPE) ParametersType parametersType,
                                              @RequestParam(QUERY_PARAM_DESCRIPTION) String description,
                                              @RequestParam(QUERY_PARAM_PARENT_DIRECTORY_ID) UUID parentDirectoryUuid) {
         return ResponseEntity.ok().body(exploreService.createParameters(parameters, parametersType, parametersName, description, parentDirectoryUuid));
+    }
+
+    @GetMapping(value = "/explore/parameters/{parameterUuid}", produces = MediaType.APPLICATION_JSON_VALUE)
+    @Operation(summary = "Get parameters")
+    @ApiResponses(value = {@ApiResponse(responseCode = "200", description = "The parameters")})
+    @PreAuthorize("@authorizationService.canRead(#parameterUuid)")
+    public ResponseEntity<String> getParameters(@PathVariable("parameterUuid") UUID parameterUuid,
+                                                @RequestParam(name = QUERY_PARAM_TYPE) ParametersType parametersType) {
+        return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON).body(exploreService.getParameters(parameterUuid, parametersType));
     }
 
     @PostMapping(value = "/explore/diagram-config", consumes = MediaType.APPLICATION_JSON_VALUE)

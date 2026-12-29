@@ -79,6 +79,22 @@ public class ParametersRestService {
                 .body(UUID.class);
     }
 
+    public String getParameters(UUID parametersUuid, ParametersType parametersType) {
+        ParameterServerConfig serverConfig = genericParametersServices.get(parametersType);
+        String parametersServerBaseUri = getServerBaseUri(serverConfig.getServerName());
+
+        var path = UriComponentsBuilder
+                .fromPath(DELIMITER + SERVER_API_VERSION + serverConfig.getParametersBaseUrl() + "/{parametersUuid}")
+                .buildAndExpand(parametersUuid)
+                .toUriString();
+
+        return restClient
+                .get()
+                .uri(parametersServerBaseUri + path)
+                .retrieve()
+                .body(String.class);
+    }
+
     public void updateParameters(UUID parametersUuid, String parameters, ParametersType parametersType) {
         ParameterServerConfig serverConfig = genericParametersServices.get(parametersType);
         String parametersServerBaseUri = getServerBaseUri(serverConfig.getServerName());
