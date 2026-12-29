@@ -89,7 +89,7 @@ public class NetworkModificationService extends AbstractElementService {
     @Override
     public List<ElementIndexationInfos> overrideIndexationInfos(List<ElementIndexationInfos> elementIndexationInfos) {
         Map<UUID, String> namesByIds = getNames(elementIndexationInfos.stream().map(ElementIndexationInfos::getId).toList());
-        elementIndexationInfos.forEach(indexedESInfos -> indexedESInfos.setName(namesByIds.get(indexedESInfos.getId())));
+        elementIndexationInfos.forEach(indexationInfos -> indexationInfos.setName(namesByIds.get(indexationInfos.getId())));
         return elementIndexationInfos;
     }
 

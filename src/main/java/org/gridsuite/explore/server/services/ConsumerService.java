@@ -6,15 +6,14 @@
  */
 package org.gridsuite.explore.server.services;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import org.gridsuite.explore.server.dto.elasticsearch.ElementsIndexationUpdate;
+import org.gridsuite.explore.server.dto.elasticsearch.ElementIndexationInfos;
+import org.gridsuite.explore.server.dto.elasticsearch.IndexationAction;
 import org.gridsuite.explore.server.services.elasticsearch.ElementIndexationService;
 import org.springframework.context.annotation.Bean;
 import org.springframework.messaging.Message;
 import org.springframework.stereotype.Service;
 
-import java.io.UncheckedIOException;
+import java.util.List;
 import java.util.function.Consumer;
 
 /**
@@ -22,22 +21,23 @@ import java.util.function.Consumer;
  */
 @Service
 public class ConsumerService {
+    public static final String HEADER_INDEXATION_ACTION = "action";
+
     private final ElementIndexationService elementIndexationService;
 
-    private final ObjectMapper objectMapper;
-
-    public ConsumerService(ElementIndexationService elementIndexationService, ObjectMapper objectMapper) {
+    public ConsumerService(ElementIndexationService elementIndexationService) {
         this.elementIndexationService = elementIndexationService;
-        this.objectMapper = objectMapper;
     }
 
     @Bean
-    public Consumer<Message<String>> consumeElementsIndexation() {
+    public Consumer<Message<List<ElementIndexationInfos>>> consumeElementsIndexation() {
         return message -> {
-            try {
-                elementIndexationService.updateIndex(objectMapper.readValue(message.getPayload(), ElementsIndexationUpdate.class));
-            } catch (JsonProcessingException e) {
-                throw new UncheckedIOException("Invalid elements indexation message", e);
+            List<ElementIndexationInfos> indexationInfos = message.getPayload();
+            IndexationAction action = IndexationAction.valueOf(String.valueOf(message.getHeaders().get(HEADER_INDEXATION_ACTION)));
+            switch (action) {
+                case ADD -> elementIndexationService.addAll(indexationInfos);
+                case DELETE -> elementIndexationService.deleteAll(indexationInfos);
+                default -> throw new IllegalStateException("Unexpected action: " + action);
             }
         };
     }

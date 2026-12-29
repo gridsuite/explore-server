@@ -7,11 +7,9 @@
 package org.gridsuite.explore.server.dto.elasticsearch;
 
 /**
- * What happened to the modification-references of a notification sent on the reference.composite destination.
  * @author Slimane Amar <slimane.amar at rte-france.com>
  */
 public enum IndexationAction {
-    CREATE,
-    UPDATE,
+    ADD,
     DELETE,
 }

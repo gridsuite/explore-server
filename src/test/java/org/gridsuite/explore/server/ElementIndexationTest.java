@@ -6,9 +6,8 @@
  */
 package org.gridsuite.explore.server;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import org.gridsuite.explore.server.dto.elasticsearch.ElementIndexationInfos;
-import org.gridsuite.explore.server.dto.elasticsearch.ElementsIndexationUpdate;
+import org.gridsuite.explore.server.dto.elasticsearch.IndexationAction;
 import org.gridsuite.explore.server.elasticsearch.ElementIndexationRepository;
 import org.gridsuite.explore.server.services.elasticsearch.ElementSearchService;
 import org.gridsuite.explore.server.services.modification.NetworkModificationRestService;
@@ -24,9 +23,13 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
-import java.util.*;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.gridsuite.explore.server.services.ConsumerService.HEADER_INDEXATION_ACTION;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.*;
 
 /**
@@ -44,9 +47,6 @@ class ElementIndexationTest {
 
     @Autowired
     private InputDestination input;
-
-    @Autowired
-    private ObjectMapper objectMapper;
 
     @Autowired
     private ElementIndexationRepository elementIndexationRepository;
@@ -67,14 +67,17 @@ class ElementIndexationTest {
         UUID modificationUuid = UUID.randomUUID();
         UUID studyUuid = UUID.randomUUID();
         when(networkModificationRestService.getMetadata(List.of(modificationUuid)))
-            .thenReturn(List.of(Map.of("id", modificationUuid.toString(), NetworkModificationRestService.NAME, "my modification")));
+                .thenReturn(List.of(Map.of("id", modificationUuid.toString(), NetworkModificationRestService.NAME, "my modification")));
 
-        sendIndexation(new ElementsIndexationUpdate(List.of(
-            elementInfos(DIRECTORY_UUID, "directory", "DIRECTORY", List.of(ROOT_DIRECTORY_UUID), List.of("root")),
-            // the name of a modification is not stored in the directory-server
-            elementInfos(modificationUuid, null, "MODIFICATION", PATH_UUID, PATH_NAME),
-            elementInfos(studyUuid, "study", "STUDY", PATH_UUID, PATH_NAME)
-        ), List.of()));
+        sendIndexation(
+                List.of(
+                        createIndexationInfos(DIRECTORY_UUID, "directory", "DIRECTORY", List.of(ROOT_DIRECTORY_UUID), List.of("root")),
+                        // the name of a modification is not stored in the directory-server
+                        createIndexationInfos(modificationUuid, null, "MODIFICATION", PATH_UUID, PATH_NAME),
+                        createIndexationInfos(studyUuid, "study", "STUDY", PATH_UUID, PATH_NAME)
+                ),
+                IndexationAction.ADD
+        );
 
         assertEquals("directory", getIndexedElement(DIRECTORY_UUID).getName());
         assertEquals(List.of("root"), getIndexedElement(DIRECTORY_UUID).getPathName());
@@ -83,37 +86,43 @@ class ElementIndexationTest {
         // the name of the modification is overridden by the network-modification-server one
         ElementIndexationInfos indexedModification = getIndexedElement(modificationUuid);
         assertEquals(ElementIndexationInfos.builder()
-                .id(modificationUuid)
-                .name("my modification")
-                .parentId(DIRECTORY_UUID)
-                .type("MODIFICATION")
-                .owner("owner")
-                .lastModificationDate(MODIFICATION_DATE)
-                .pathUuid(PATH_UUID)
-                .pathName(PATH_NAME)
-                .build(),
-            indexedModification);
+                        .id(modificationUuid)
+                        .name("my modification")
+                        .parentId(DIRECTORY_UUID)
+                        .type("MODIFICATION")
+                        .owner("owner")
+                        .lastModificationDate(MODIFICATION_DATE)
+                        .pathUuid(PATH_UUID)
+                        .pathName(PATH_NAME)
+                        .build(),
+                indexedModification);
         verify(networkModificationRestService, times(1)).getMetadata(List.of(modificationUuid));
 
         // so it can be found by its name
         assertEquals(List.of(modificationUuid), elementSearchService.searchElements("modif", "", PageRequest.of(0, 10))
-            .map(ElementIndexationInfos::getId).toList());
+                .map(ElementIndexationInfos::getId).toList());
 
-        sendIndexation(new ElementsIndexationUpdate(List.of(), List.of(modificationUuid, studyUuid)));
+        sendIndexation(
+                List.of(ElementIndexationInfos.builder().id(modificationUuid).build(), ElementIndexationInfos.builder().id(studyUuid).build()),
+                IndexationAction.DELETE
+        );
         assertTrue(elementIndexationRepository.findById(modificationUuid).isEmpty());
         assertTrue(elementIndexationRepository.findById(studyUuid).isEmpty());
         assertEquals(1, elementIndexationRepository.count());
     }
 
-    private void sendIndexation(ElementsIndexationUpdate elementsIndexationUpdate) throws Exception {
-        input.send(MessageBuilder.withPayload(objectMapper.writeValueAsString(elementsIndexationUpdate)).build(), ELEMENTS_INDEXATION_DESTINATION);
+    private void sendIndexation(List<ElementIndexationInfos> indexationInfos, IndexationAction action) {
+        input.send(
+                MessageBuilder.withPayload(indexationInfos).setHeader(HEADER_INDEXATION_ACTION, action.name()).build(),
+                ELEMENTS_INDEXATION_DESTINATION
+        );
     }
 
     private ElementIndexationInfos getIndexedElement(UUID uuid) {
         return elementIndexationRepository.findById(uuid).orElseThrow(() -> new AssertionError("element " + uuid + " should be indexed"));
     }
 
-    private static ElementIndexationInfos elementInfos(UUID uuid, String name, String type, List<UUID> pathUuid, List<String> pathName) {
+    private static ElementIndexationInfos createIndexationInfos(UUID uuid, String name, String type, List<UUID> pathUuid, List<String> pathName) {
         return new ElementIndexationInfos(uuid, name, pathUuid.getLast(), type, "owner", 0, MODIFICATION_DATE, pathName, pathUuid);
     }
 }

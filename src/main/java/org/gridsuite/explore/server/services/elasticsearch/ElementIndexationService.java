@@ -7,7 +7,6 @@
 package org.gridsuite.explore.server.services.elasticsearch;
 
 import org.gridsuite.explore.server.dto.elasticsearch.ElementIndexationInfos;
-import org.gridsuite.explore.server.dto.elasticsearch.ElementsIndexationUpdate;
 import org.gridsuite.explore.server.elasticsearch.ElementIndexationRepository;
 import org.gridsuite.explore.server.services.ElementServiceMap;
 import org.springframework.stereotype.Service;
@@ -15,7 +14,6 @@ import org.springframework.stereotype.Service;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.UUID;
 import java.util.stream.Collectors;
 
 /**
@@ -35,15 +33,12 @@ public class ElementIndexationService {
         this.elementServiceMap = elementServiceMap;
     }
 
-    public void updateIndex(ElementsIndexationUpdate elementsIndexationUpdate) {
-        List<ElementIndexationInfos> elementsToIndex = elementsIndexationUpdate.elementsToIndex();
-        if (elementsToIndex != null && !elementsToIndex.isEmpty()) {
-            elementIndexationRepository.saveAll(toIndexedElements(elementsToIndex));
-        }
-        List<UUID> elementsUuidsToDelete = elementsIndexationUpdate.elementsUuidsToDelete();
-        if (elementsUuidsToDelete != null && !elementsUuidsToDelete.isEmpty()) {
-            elementIndexationRepository.deleteAllById(elementsUuidsToDelete);
-        }
+    public void addAll(List<ElementIndexationInfos> elementsIndexationInfos) {
+        elementIndexationRepository.saveAll(overrideIndexationInfos(elementsIndexationInfos));
+    }
+
+    public void deleteAll(List<ElementIndexationInfos> elementsIndexationInfos) {
+        elementIndexationRepository.deleteAll(elementsIndexationInfos);
     }
 
     /**
@@ -53,12 +48,12 @@ public class ElementIndexationService {
      * @param elements indexed elements from directory server, before explore server override
      * @return overriden elements, ready to be indexed
      */
-    private List<ElementIndexationInfos> toIndexedElements(List<ElementIndexationInfos> elements) {
+    private List<ElementIndexationInfos> overrideIndexationInfos(List<ElementIndexationInfos> elements) {
         // group the DTOs by type to optimize the override
         Map<String, List<ElementIndexationInfos>> indexedInfosByType = elements.stream()
                 .collect(Collectors.groupingBy(ElementIndexationInfos::getType));
 
-        List<ElementIndexationInfos> elementIndexationInfos = new ArrayList<>();
+        List<ElementIndexationInfos> elementIndexationInfos = new ArrayList<>(elements.size());
         indexedInfosByType.forEach((elementType, indexedInfos) ->
                 elementIndexationInfos.addAll(elementServiceMap.getElementService(elementType).overrideIndexationInfos(indexedInfos))
         );
