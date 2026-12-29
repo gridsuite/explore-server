@@ -360,6 +360,14 @@ public class ExploreService {
         return networkModificationRestService.getCompositeModificationContent(compositeModificationId);
     }
 
+    public String getNetworkModification(UUID modificationUuid) {
+        return networkModificationRestService.getNetworkModification(modificationUuid);
+    }
+
+    public void updateNetworkModification(UUID modificationUuid, String modificationInfos) {
+        networkModificationRestService.updateNetworkModification(modificationUuid, modificationInfos);
+    }
+
     private void updateElementNameAndDescription(UUID id, String name, String description) {
         if (StringUtils.isBlank(name)) {
             return;

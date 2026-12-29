@@ -247,6 +247,21 @@ public class ExploreController {
                 .body(exploreService.getCompositeModificationContent(compositeModificationId));
     }
 
+    @GetMapping(value = "/explore/network-modifications/{elementUuid}", produces = MediaType.APPLICATION_JSON_VALUE)
+    @Operation(summary = "Get a network modification")
+    @PreAuthorize("@authorizationService.canRead(#elementUuid)")
+    public ResponseEntity<String> getNetworkModification(@PathVariable("elementUuid") UUID elementUuid) {
+        return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON).body(exploreService.getNetworkModification(elementUuid));
+    }
+
+    @PutMapping(value = "/explore/network-modifications/{elementUuid}", consumes = MediaType.APPLICATION_JSON_VALUE)
+    @Operation(summary = "Update a network modification")
+    @PreAuthorize("@authorizationService.canWrite(#elementUuid)")
+    public ResponseEntity<Void> updateNetworkModification(@PathVariable("elementUuid") UUID elementUuid, @RequestBody String modificationInfos) {
+        exploreService.updateNetworkModification(elementUuid, modificationInfos);
+        return ResponseEntity.ok().build();
+    }
+
     @PutMapping(value = "/explore/filters/{id}", consumes = MediaType.APPLICATION_JSON_VALUE)
     @Operation(summary = "Modify a filter")
     @ApiResponses(value = {@ApiResponse(responseCode = "200", description = "The filter has been successfully modified")})
