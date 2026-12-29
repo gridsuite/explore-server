@@ -9,10 +9,13 @@ package org.gridsuite.explore.server.services.elasticsearch;
 import org.gridsuite.explore.server.dto.elasticsearch.ElementIndexationInfos;
 import org.gridsuite.explore.server.dto.elasticsearch.ElementsIndexationUpdate;
 import org.gridsuite.explore.server.elasticsearch.ElementIndexationRepository;
-import org.gridsuite.explore.server.services.ExploreService;
+import org.gridsuite.explore.server.services.ElementServiceMap;
 import org.springframework.stereotype.Service;
 
-import java.util.*;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
 import java.util.stream.Collectors;
 
 /**
@@ -25,11 +28,11 @@ public class ElementIndexationService {
 
     private final ElementIndexationRepository elementIndexationRepository;
 
-    private final ExploreService exploreService;
+    private final ElementServiceMap elementServiceMap;
 
-    public ElementIndexationService(ElementIndexationRepository elementIndexationRepository, ExploreService exploreService) {
+    public ElementIndexationService(ElementServiceMap elementServiceMap, ElementIndexationRepository elementIndexationRepository) {
         this.elementIndexationRepository = elementIndexationRepository;
-        this.exploreService = exploreService;
+        this.elementServiceMap = elementServiceMap;
     }
 
     public void updateIndex(ElementsIndexationUpdate elementsIndexationUpdate) {
@@ -57,7 +60,7 @@ public class ElementIndexationService {
 
         List<ElementIndexationInfos> elementIndexationInfos = new ArrayList<>();
         indexedInfosByType.forEach((elementType, indexedInfos) ->
-                elementIndexationInfos.addAll(exploreService.getElementService(elementType).overrideIndexationInfos(indexedInfos))
+                elementIndexationInfos.addAll(elementServiceMap.getElementService(elementType).overrideIndexationInfos(indexedInfos))
         );
 
         return elementIndexationInfos;

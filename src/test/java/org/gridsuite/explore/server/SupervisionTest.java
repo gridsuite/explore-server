@@ -3,9 +3,11 @@ package org.gridsuite.explore.server;
 import org.gridsuite.explore.server.dto.ElementAttributes;
 import org.gridsuite.explore.server.dto.elasticsearch.ElementIndexationInfos;
 import org.gridsuite.explore.server.elasticsearch.ElementIndexationRepository;
+import org.gridsuite.explore.server.services.ElementServiceMap;
 import org.gridsuite.explore.server.services.ExploreService;
 import org.gridsuite.explore.server.services.SupervisionService;
 import org.gridsuite.explore.server.services.directory.DirectoryService;
+import org.gridsuite.explore.server.utils.elasticsearch.DisableElasticsearch;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.Answers;
@@ -28,14 +30,19 @@ import static org.mockito.Mockito.*;
  * @author Kevin Le Saulnier <kevin.lesaulnier at rte-france.com>
  */
 @SpringBootTest
+@DisableElasticsearch
 class SupervisionTest {
     @Autowired
     private SupervisionService supervisionService;
 
     @MockitoBean
     private DirectoryService directoryService;
+
     @MockitoBean
     private ExploreService exploreService;
+
+    @MockitoBean
+    private ElementServiceMap elementServiceMap;
 
     @MockitoBean(answers = Answers.RETURNS_DEEP_STUBS)
     private RestClient restClient;
