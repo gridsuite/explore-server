@@ -19,6 +19,8 @@ import org.springframework.web.util.UriComponentsBuilder;
 
 import java.util.Map;
 
+import static org.gridsuite.explore.server.ExploreConstants.HEADER_USER_ID;
+
 /**
  * @author Abdelsalem Hedhili <abdelsalem.hedhili at rte-france.com>
  */
@@ -48,6 +50,7 @@ public class UserAdminService {
 
         return restClient.get()
             .uri(userAdminServerBaseUri + path)
+            .header(HEADER_USER_ID, sub)
             .retrieve()
             .body(new ParameterizedTypeReference<>() { });
     }
