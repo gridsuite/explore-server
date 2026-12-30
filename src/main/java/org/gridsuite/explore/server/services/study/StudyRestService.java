@@ -76,6 +76,22 @@ public class StudyRestService {
         request.retrieve().toBodilessEntity();
     }
 
+    public void createStudy(UUID studyUuid, UUID caseUuid, UUID loadflowParametersUuid, String modificationInfos) {
+        String path = UriComponentsBuilder.fromPath(DELIMITER + STUDY_SERVER_API_VERSION + "/studies")
+                .queryParam("studyUuid", studyUuid)
+                .queryParam("caseUuid", caseUuid)
+                .queryParam("loadflowParametersUuid", loadflowParametersUuid)
+                .build()
+                .toUriString();
+
+        restClient.post()
+                .uri(studyServerBaseUri + path)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(modificationInfos)
+                .retrieve()
+                .toBodilessEntity();
+    }
+
     public UUID duplicateStudy(UUID studyId) {
         String path = UriComponentsBuilder.fromPath(DELIMITER + STUDY_SERVER_API_VERSION +
                         "/studies/{uuid}/duplicate")
