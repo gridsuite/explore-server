@@ -53,6 +53,20 @@ public class SingleLineDiagramRestService {
                 .body(UUID.class);
     }
 
+    public String getDiagramConfig(UUID configUuid) {
+        Objects.requireNonNull(configUuid);
+
+        var path = UriComponentsBuilder
+                .fromPath(SINGLE_LINE_DIAGRAM_CONFIG_ROOT_PATH + DELIMITER + configUuid)
+                .buildAndExpand()
+                .toUriString();
+
+        return restClient.get()
+                .uri(singleLineDiagramServerBaseUri + path)
+                .retrieve()
+                .body(String.class);
+    }
+
     public UUID duplicateDiagramConfig(UUID sourceUuid) {
         Objects.requireNonNull(sourceUuid);
 
