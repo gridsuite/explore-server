@@ -296,6 +296,14 @@ public class ExploreController {
         return ResponseEntity.ok().body(exploreService.createDiagramConfig(diagramConfig, diagramConfigName, description, parentDirectoryUuid));
     }
 
+    @GetMapping(value = "/explore/diagram-config/{id}", produces = MediaType.APPLICATION_JSON_VALUE)
+    @Operation(summary = "Get a diagram config")
+    @ApiResponses(value = {@ApiResponse(responseCode = "200", description = "The diagram config")})
+    @PreAuthorize("@authorizationService.canRead(#id)")
+    public ResponseEntity<String> getDiagramConfig(@PathVariable("id") UUID id) {
+        return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON).body(exploreService.getDiagramConfig(id));
+    }
+
     @PostMapping(value = "/explore/diagram-config/{id}/duplicate")
     @Operation(summary = "Duplicate a diagram config")
     @ApiResponses(value = {@ApiResponse(responseCode = "201", description = "diagram config has been successfully duplicated")})
