@@ -237,7 +237,7 @@ public class ExploreController {
         return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON).body(exploreService.getElementsNames(ids, type));
     }
 
-    @GetMapping(value = "/explore/composite-modification/{id}/network-modifications", produces = MediaType.APPLICATION_JSON_VALUE)
+    @GetMapping(value = "/explore/composite-modifications/{id}/network-modifications", produces = MediaType.APPLICATION_JSON_VALUE)
     @Operation(summary = "get the basic information of the network modifications contained in a composite modification")
     @ApiResponses(value = {@ApiResponse(responseCode = "200", description = "Basic infos from all the contained network modifications")})
     @PreAuthorize("@authorizationService.canRead(#compositeModificationId)")
@@ -247,18 +247,30 @@ public class ExploreController {
                 .body(exploreService.getCompositeModificationContent(compositeModificationId));
     }
 
-    @GetMapping(value = "/explore/network-modifications/{elementUuid}", produces = MediaType.APPLICATION_JSON_VALUE)
-    @Operation(summary = "Get a network modification")
-    @PreAuthorize("@authorizationService.canRead(#elementUuid)")
-    public ResponseEntity<String> getNetworkModification(@PathVariable("elementUuid") UUID elementUuid) {
-        return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON).body(exploreService.getNetworkModification(elementUuid));
+    @GetMapping(value = "/explore/composite-modifications/{compositeModificationUuid}", produces = MediaType.APPLICATION_JSON_VALUE)
+    @Operation(summary = "Get a composite modification")
+    @PreAuthorize("@authorizationService.canRead(#compositeModificationUuid)")
+    public ResponseEntity<String> getCompositeModification(@PathVariable("compositeModificationUuid") UUID compositeModificationUuid) {
+        return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON).body(exploreService.getNetworkModification(compositeModificationUuid));
     }
 
-    @PutMapping(value = "/explore/network-modifications/{elementUuid}", consumes = MediaType.APPLICATION_JSON_VALUE)
+    @GetMapping(value = "/explore/composite-modifications/{compositeModificationUuid}/network-modifications/{networkModificationUuid}", produces = MediaType.APPLICATION_JSON_VALUE)
+    @Operation(summary = "Get a network modification")
+    @PreAuthorize("@authorizationService.canRead(#compositeModificationUuid)")
+    public ResponseEntity<String> getNetworkModification(
+            @PathVariable("compositeModificationUuid") UUID compositeModificationUuid,
+            @PathVariable("networkModificationUuid") UUID networkModificationUuid) {
+        return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON).body(exploreService.getNetworkModification(networkModificationUuid));
+    }
+
+    @PutMapping(value = "/explore/composite-modifications/{compositeModificationUuid}/network-modifications/{networkModificationUuid}", consumes = MediaType.APPLICATION_JSON_VALUE)
     @Operation(summary = "Update a network modification")
-    @PreAuthorize("@authorizationService.canWrite(#elementUuid)")
-    public ResponseEntity<Void> updateNetworkModification(@PathVariable("elementUuid") UUID elementUuid, @RequestBody String modificationInfos) {
-        exploreService.updateNetworkModification(elementUuid, modificationInfos);
+    @PreAuthorize("@authorizationService.canWrite(#compositeModificationUuid)")
+    public ResponseEntity<Void> updateNetworkModification(
+            @PathVariable("compositeModificationUuid") UUID compositeModificationUuid,
+            @PathVariable("networkModificationUuid") UUID networkModificationUuid,
+            @RequestBody String modificationInfos) {
+        exploreService.updateNetworkModification(networkModificationUuid, modificationInfos);
         return ResponseEntity.ok().build();
     }
 
