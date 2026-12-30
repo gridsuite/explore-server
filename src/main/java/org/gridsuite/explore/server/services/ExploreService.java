@@ -391,6 +391,10 @@ public class ExploreService {
         return diagramConfigUuid;
     }
 
+    public String getDiagramConfig(UUID id) {
+        return singleLineDiagramRestService.getDiagramConfig(id);
+    }
+
     public UUID duplicateDiagramConfig(UUID sourceId, UUID targetDirectoryId) {
         UUID newConfigUuid = singleLineDiagramRestService.duplicateDiagramConfig(sourceId);
         duplicateDirectoryElementOrDeleteElement(sourceId, newConfigUuid, targetDirectoryId, elementServiceMap.getElementService(DIAGRAM_CONFIG)::delete);
