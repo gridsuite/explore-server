@@ -1245,7 +1245,7 @@ class ExploreTest {
 
     @Test
     void testGetCompositeModificationContent() throws Exception {
-        MvcResult result = mockMvc.perform(get("/v1/explore/composite-modification/" + COMPOSITE_MODIFICATION_UUID + "/network-modifications"))
+        MvcResult result = mockMvc.perform(get("/v1/explore/composite-modifications/" + COMPOSITE_MODIFICATION_UUID + "/network-modifications"))
                 .andExpect(status().isOk())
                 .andReturn();
         String response = result.getResponse().getContentAsString();
@@ -1836,7 +1836,7 @@ class ExploreTest {
         String modification = "{\"type\":\"LOAD\"}";
         doReturn(modification).when(exploreService).getNetworkModification(MODIFICATION_UUID);
 
-        mockMvc.perform(get("/v1/explore/network-modifications/{elementUuid}", MODIFICATION_UUID))
+        mockMvc.perform(get("/v1/explore/composite-modifications/{compositeModificationUuid}/network-modifications/{elementUuid}", COMPOSITE_MODIFICATION_UUID, MODIFICATION_UUID))
             .andExpect(status().isOk())
             .andExpect(content().contentType(MediaType.APPLICATION_JSON))
             .andExpect(content().json(modification));
@@ -1850,7 +1850,7 @@ class ExploreTest {
         String modification = "{\"type\":\"LOAD\",\"value\":42}";
         doNothing().when(exploreService).updateNetworkModification(MODIFICATION_UUID, modification);
 
-        mockMvc.perform(put("/v1/explore/network-modifications/{elementUuid}", MODIFICATION_UUID)
+        mockMvc.perform(put("/v1/explore/composite-modifications/{compositeModificationUuid}/network-modifications/{elementUuid}", COMPOSITE_MODIFICATION_UUID, MODIFICATION_UUID)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(modification))
             .andExpect(status().isOk());
