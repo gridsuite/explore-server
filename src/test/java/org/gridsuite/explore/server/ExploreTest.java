@@ -561,7 +561,7 @@ class ExploreTest {
                         return new MockResponse.Builder()
                                 .code(200)
                                 .headers(Headers.of(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE))
-                                .body(mapper.writeValueAsString(Map.of(QuotaType.CASES, new QuotaState(1, 5))))
+                                .body(mapper.writeValueAsString(Map.of(QuotaType.CASES, new QuotaState(1, 10))))
                                 .build();
                     } else if (path.matches("/v1/users/" + USER_NOT_FOUND + "/quota/state")) {
                         return new MockResponse.Builder().code(200)
@@ -1432,8 +1432,8 @@ class ExploreTest {
         assertEquals("casesAlertThreshold", headers.get(HEADER_USER_MESSAGE));
         assertEquals(USER_WITH_CASE_LIMIT_NOT_EXCEEDED, headers.get(HEADER_USER_ID));
         CaseAlertThresholdMessage alertThresholdMessage = mapper.readValue(message.getPayload(), CaseAlertThresholdMessage.class);
-        assertEquals(2, alertThresholdMessage.casesCount());
-        assertEquals(40, alertThresholdMessage.userUsagePercentage());
+        assertEquals(3, alertThresholdMessage.casesCount());
+        assertEquals(60, alertThresholdMessage.userUsagePercentage());
     }
 
     @Test
