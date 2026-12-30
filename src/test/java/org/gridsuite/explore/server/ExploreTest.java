@@ -817,6 +817,29 @@ class ExploreTest {
     }
 
     @Test
+    @WithMockUser(username = USER1)
+    @UsesWireMock
+    void testGetParametersUsesProvidedTypeToSelectServer() throws Exception {
+        String parameters = "{\"value\":42}";
+        wireMockServer.stubFor(WireMock.get(WireMock.urlPathEqualTo("/v1/parameters/" + PARAMETERS_UUID))
+                .willReturn(WireMock.okJson(parameters)));
+        MapPropertySource loadflowServerPropertySource = new MapPropertySource("loadflow-server-test", Map.of(
+                "gridsuite.services.loadflow-server.base-uri", wireMockServer.baseUrl()));
+        environment.getPropertySources().addFirst(loadflowServerPropertySource);
+        try {
+            mockMvc.perform(get("/v1/explore/parameters/{parameterUuid}", PARAMETERS_UUID)
+                            .param("type", ParametersType.LOADFLOW_PARAMETERS.name()))
+                    .andExpect(status().isOk())
+                    .andExpect(content().contentType(MediaType.APPLICATION_JSON))
+                    .andExpect(content().json(parameters));
+
+            wireMockServer.verify(1, WireMock.getRequestedFor(WireMock.urlPathEqualTo("/v1/parameters/" + PARAMETERS_UUID)));
+        } finally {
+            environment.getPropertySources().remove(loadflowServerPropertySource.getName());
+        }
+    }
+
+    @Test
     void testUpdateParameters() throws Exception {
         output.clear();
         mockMvc.perform(put("/v1/explore/parameters/{id}?name={name}&description={description}&type={type}&parentDirectoryUuid={parentDirectoryUuid}",
@@ -1222,7 +1245,7 @@ class ExploreTest {
 
     @Test
     void testGetCompositeModificationContent() throws Exception {
-        MvcResult result = mockMvc.perform(get("/v1/explore/composite-modification/" + COMPOSITE_MODIFICATION_UUID + "/network-modifications"))
+        MvcResult result = mockMvc.perform(get("/v1/explore/composite-modifications/" + COMPOSITE_MODIFICATION_UUID + "/network-modifications"))
                 .andExpect(status().isOk())
                 .andReturn();
         String response = result.getResponse().getContentAsString();
@@ -1805,6 +1828,34 @@ class ExploreTest {
                         .queryParam("description", "modificationDescription")
                         .queryParam("parentDirectoryUuid", PARENT_DIRECTORY_UUID.toString()))
                 .andExpect(status().isConflict());
+    }
+
+    @Test
+    @WithMockUser(username = USER1)
+    void testGetNetworkModification() throws Exception {
+        String modification = "{\"type\":\"LOAD\"}";
+        doReturn(modification).when(exploreService).getNetworkModification(MODIFICATION_UUID);
+
+        mockMvc.perform(get("/v1/explore/composite-modifications/{compositeModificationUuid}/network-modifications/{elementUuid}", COMPOSITE_MODIFICATION_UUID, MODIFICATION_UUID))
+            .andExpect(status().isOk())
+            .andExpect(content().contentType(MediaType.APPLICATION_JSON))
+            .andExpect(content().json(modification));
+
+        verify(exploreService).getNetworkModification(MODIFICATION_UUID);
+    }
+
+    @Test
+    @WithMockUser(username = USER1)
+    void testUpdateNetworkModification() throws Exception {
+        String modification = "{\"type\":\"LOAD\",\"value\":42}";
+        doNothing().when(exploreService).updateNetworkModification(MODIFICATION_UUID, modification);
+
+        mockMvc.perform(put("/v1/explore/composite-modifications/{compositeModificationUuid}/network-modifications/{elementUuid}", COMPOSITE_MODIFICATION_UUID, MODIFICATION_UUID)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(modification))
+            .andExpect(status().isOk());
+
+        verify(exploreService).updateNetworkModification(MODIFICATION_UUID, modification);
     }
 
     @Test
