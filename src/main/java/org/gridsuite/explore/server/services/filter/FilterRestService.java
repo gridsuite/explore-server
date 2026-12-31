@@ -14,6 +14,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.util.UriComponentsBuilder;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -28,6 +29,7 @@ public class FilterRestService {
 
     private static final String DELIMITER = "/";
     private static final String FILTERS_ID_URL = "/filters/{id}";
+    public static final String IDS = "ids";
 
     @Setter
     private String filterServerBaseUri;
@@ -97,6 +99,18 @@ public class FilterRestService {
                 .uri(filterServerBaseUri + path)
                 .retrieve()
                 .toBodilessEntity();
+    }
+
+    public List<UUID> getReferencedFilterUuids(Collection<UUID> filterUuids) {
+        String path = UriComponentsBuilder
+                .fromPath(DELIMITER + FILTER_SERVER_API_VERSION + "/filters/referenced-filter-uuids")
+                .queryParam(IDS, filterUuids)
+                .toUriString();
+
+        return restClient.get()
+                .uri(filterServerBaseUri + path)
+                .retrieve()
+                .body(new ParameterizedTypeReference<>() { });
     }
 
     public List<Map<String, Object>> getMetadata(List<UUID> filtersUuids) {

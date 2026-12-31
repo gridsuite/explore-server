@@ -6,6 +6,7 @@
  */
 package org.gridsuite.explore.server.services;
 
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.powsybl.ws.commons.security.PermissionType;
 import jakarta.annotation.Nullable;
 import org.apache.commons.lang3.StringUtils;
@@ -415,7 +416,7 @@ public class ExploreService {
         return diagramConfigUuid;
     }
 
-    public String getDiagramConfig(UUID id) {
+    public ObjectNode getDiagramConfig(UUID id) {
         return singleLineDiagramRestService.getDiagramConfig(id);
     }
 
