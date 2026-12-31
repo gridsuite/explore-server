@@ -1,0 +1,31 @@
+/*
+Copyright (c) 2026, RTE (http://www.rte-france.com)
+This Source Code Form is subject to the terms of the Mozilla Public
+License, v. 2.0. If a copy of the MPL was not distributed with this
+file, You can obtain one at http://mozilla.org/MPL/2.0/.
+*/
+package org.gridsuite.explore.server.elasticsearch;
+
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.elasticsearch.core.SearchHit;
+import org.springframework.data.elasticsearch.core.SearchHits;
+
+import java.util.List;
+
+/**
+ * @author Mathieu Deharbe <mathieu.deharbe at rte-france.com>
+ */
+public final class ESUtils {
+
+    private ESUtils() {
+        // This constructor is private to prevent instantiation of the utility class.
+        throw new UnsupportedOperationException("This is a utility class and cannot be instantiated");
+    }
+
+    public static <T> Page<T> searchHitsToPage(SearchHits<T> searchHits, Pageable pageable) {
+        List<T> content = searchHits.stream().map(SearchHit::getContent).toList();
+        return new PageImpl<>(content, pageable, searchHits.getTotalHits());
+    }
+}

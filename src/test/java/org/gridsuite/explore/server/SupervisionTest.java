@@ -1,37 +1,60 @@
 package org.gridsuite.explore.server;
 
 import org.gridsuite.explore.server.dto.ElementAttributes;
+import org.gridsuite.explore.server.dto.elasticsearch.ElementIndexationInfos;
+import org.gridsuite.explore.server.elasticsearch.ElementIndexationRepository;
+import org.gridsuite.explore.server.services.ElementServiceMap;
 import org.gridsuite.explore.server.services.ExploreService;
 import org.gridsuite.explore.server.services.SupervisionService;
 import org.gridsuite.explore.server.services.directory.DirectoryService;
+import org.gridsuite.explore.server.utils.elasticsearch.DisableElasticsearch;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.Answers;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.data.elasticsearch.core.ElasticsearchOperations;
+import org.springframework.data.elasticsearch.core.IndexOperations;
+import org.springframework.http.HttpStatus;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.web.client.RestClient;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 import java.util.UUID;
 
+import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 /**
  * @author Kevin Le Saulnier <kevin.lesaulnier at rte-france.com>
  */
 @SpringBootTest
+@DisableElasticsearch
 class SupervisionTest {
     @Autowired
     private SupervisionService supervisionService;
 
     @MockitoBean
     private DirectoryService directoryService;
+
     @MockitoBean
     private ExploreService exploreService;
 
+    @MockitoBean
+    private ElementServiceMap elementServiceMap;
+
     @MockitoBean(answers = Answers.RETURNS_DEEP_STUBS)
     private RestClient restClient;
+
+    @MockitoBean
+    private ElementIndexationRepository elementIndexationRepository;
+
+    @MockitoBean
+    private ElasticsearchOperations elasticsearchOperations;
+
+    @MockitoBean
+    private IndexOperations indexOperations;
 
     private final ElementAttributes filter = new ElementAttributes(UUID.randomUUID(), "filter", "FILTER", "userId", 0L, null);
     private final ElementAttributes study = new ElementAttributes(UUID.randomUUID(), "study", "STUDY", "userId", 0L, null);
@@ -61,9 +84,72 @@ class SupervisionTest {
         verify(restClient).delete();
     }
 
+    @Test
+    void testGetElementInfosCount() {
+        when(elementIndexationRepository.count()).thenReturn(4L);
+        assertEquals(4, supervisionService.getIndexedElementsCount());
+        verify(elementIndexationRepository, times(1)).count();
+    }
+
+    @Test
+    void testRecreateIndexThrowsExceptionWhenDeleteFails() {
+        when(elasticsearchOperations.indexOps(ElementIndexationInfos.class)).thenReturn(indexOperations);
+        when(indexOperations.delete()).thenReturn(false);
+
+        ResponseStatusException exception = assertThrows(ResponseStatusException.class, () -> {
+            supervisionService.recreateElementsIndex();
+        });
+
+        assertEquals(HttpStatus.INTERNAL_SERVER_ERROR, exception.getStatusCode());
+        assertEquals("Failed to delete elements ElasticSearch index", exception.getReason());
+        verify(elasticsearchOperations, times(1)).indexOps(ElementIndexationInfos.class);
+        verify(indexOperations, times(1)).delete();
+        verify(indexOperations, never()).createWithMapping();
+    }
+
+    @Test
+    void testRecreateIndexThrowsExceptionWhenCreateFails() {
+        when(elasticsearchOperations.indexOps(ElementIndexationInfos.class)).thenReturn(indexOperations);
+        when(indexOperations.delete()).thenReturn(true);
+        when(indexOperations.createWithMapping()).thenReturn(false);
+
+        ResponseStatusException exception = assertThrows(ResponseStatusException.class, () -> {
+            supervisionService.recreateElementsIndex();
+        });
+
+        assertEquals(HttpStatus.INTERNAL_SERVER_ERROR, exception.getStatusCode());
+        assertEquals("Failed to create elements ElasticSearch index", exception.getReason());
+        verify(elasticsearchOperations, times(1)).indexOps(ElementIndexationInfos.class);
+        verify(indexOperations, times(1)).delete();
+        verify(indexOperations, times(1)).createWithMapping();
+    }
+
+    @Test
+    void recreateIndexSuccess() {
+        when(elasticsearchOperations.indexOps(ElementIndexationInfos.class)).thenReturn(indexOperations);
+        when(indexOperations.delete()).thenReturn(true);
+        when(indexOperations.createWithMapping()).thenReturn(true);
+
+        supervisionService.recreateElementsIndex();
+
+        verify(elasticsearchOperations, times(1)).indexOps(ElementIndexationInfos.class);
+        verify(indexOperations, times(1)).delete();
+        verify(indexOperations, times(1)).createWithMapping();
+    }
+
+    @Test
+    void testReindexElements() {
+        // the reindexation is asked to the directory-server, which publishes all its elements
+        supervisionService.reindexElements();
+        verify(restClient).post();
+    }
+
     @AfterEach
     void verifyNoMoreInteractionsMocks() {
         verifyNoMoreInteractions(restClient);
         verifyNoMoreInteractions(directoryService);
+        verifyNoMoreInteractions(elementIndexationRepository);
+        verifyNoMoreInteractions(elasticsearchOperations);
+        verifyNoMoreInteractions(indexOperations);
     }
 }
