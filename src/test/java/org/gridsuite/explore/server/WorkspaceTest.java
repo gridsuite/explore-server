@@ -112,6 +112,7 @@ class WorkspaceTest {
     @Test
     void testCreateWorkspace() throws Exception {
         mockMvc.perform(post(BASE_URL)
+                        .contentType(MediaType.APPLICATION_JSON)
                         .param("workspaceId", SOURCE_WORKSPACE_UUID.toString())
                         .param("name", WORKSPACE_NAME)
                         .param("description", "Test workspace description")

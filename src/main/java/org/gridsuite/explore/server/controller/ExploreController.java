@@ -16,6 +16,7 @@ import org.gridsuite.explore.server.ExploreApi;
 import org.gridsuite.explore.server.dto.*;
 import org.gridsuite.explore.server.services.ExploreService;
 import org.gridsuite.explore.server.services.StudyImportService;
+import org.gridsuite.explore.server.services.WorkspaceImportExportService;
 import org.gridsuite.explore.server.services.directory.DirectoryRestService;
 import org.gridsuite.explore.server.utils.ContingencyListType;
 import org.gridsuite.explore.server.utils.ParametersType;
@@ -51,11 +52,14 @@ public class ExploreController {
     private final ExploreService exploreService;
     private final DirectoryRestService directoryRestService;
     private final StudyImportService studyImportService;
+    private final WorkspaceImportExportService workspaceImportExportService;
 
-    public ExploreController(ExploreService exploreService, DirectoryRestService directoryRestService, StudyImportService studyImportService) {
+    public ExploreController(ExploreService exploreService, DirectoryRestService directoryRestService, StudyImportService studyImportService,
+                             WorkspaceImportExportService workspaceImportExportService) {
         this.exploreService = exploreService;
         this.directoryRestService = directoryRestService;
         this.studyImportService = studyImportService;
+        this.workspaceImportExportService = workspaceImportExportService;
     }
 
     @PostMapping(value = "/explore/studies/{studyName}/cases/{caseUuid}")
@@ -483,6 +487,26 @@ public class ExploreController {
                                                  @RequestParam(QUERY_PARAM_DESCRIPTION) String description) {
         exploreService.replaceWorkspace(id, workspaceId, name, description);
         return ResponseEntity.noContent().build();
+    }
+
+    @GetMapping(value = "/explore/workspaces/{id}", produces = MediaType.APPLICATION_JSON_VALUE)
+    @Operation(summary = "Get a workspace with the content of its NAD configs and of their filters")
+    @ApiResponses(value = {@ApiResponse(responseCode = "200", description = "The self-contained workspace")})
+    @PreAuthorize("@authorizationService.canRead(#id)")
+    public ResponseEntity<WorkspaceInfos> getWorkspace(@PathVariable("id") UUID id) {
+        return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON).body(workspaceImportExportService.exportWorkspace(id));
+    }
+
+    @PostMapping(value = "/explore/workspaces", params = "!workspaceId", consumes = MediaType.APPLICATION_JSON_VALUE)
+    @Operation(summary = "Create a workspace from its content, creating again its filters that no longer exist")
+    @ApiResponses(value = {@ApiResponse(responseCode = "201", description = "Workspace created"),
+        @ApiResponse(responseCode = "400", description = "Invalid workspace")})
+    @PreAuthorize("@authorizationService.canWrite(#parentDirectoryUuid)")
+    public ResponseEntity<UUID> createWorkspace(@RequestBody WorkspaceInfos workspace,
+                                                @RequestParam(QUERY_PARAM_NAME) String name,
+                                                @RequestParam(QUERY_PARAM_DESCRIPTION) String description,
+                                                @RequestParam(QUERY_PARAM_PARENT_DIRECTORY_ID) UUID parentDirectoryUuid) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(workspaceImportExportService.importWorkspace(workspace, name, description, parentDirectoryUuid));
     }
 
     @PostMapping(value = "/explore/workspaces/{id}/duplicate")

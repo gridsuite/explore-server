@@ -7,6 +7,7 @@
 package org.gridsuite.explore.server.services.workspace;
 
 import lombok.Setter;
+import org.gridsuite.explore.server.dto.WorkspaceInfos;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
@@ -33,6 +34,26 @@ public class WorkspaceRestService {
     public WorkspaceRestService(RestClient restClient, @Value("${gridsuite.services.study-config-server.base-uri:http://study-config-server/}") String studyConfigServerBaseUri) {
         this.studyConfigServerBaseUri = studyConfigServerBaseUri;
         this.restClient = restClient;
+    }
+
+    public WorkspaceInfos getWorkspace(UUID workspaceId) {
+        Objects.requireNonNull(workspaceId);
+
+        return restClient.get()
+                .uri(studyConfigServerBaseUri + WORKSPACES_PATH + "/{uuid}", workspaceId)
+                .retrieve()
+                .body(WorkspaceInfos.class);
+    }
+
+    public UUID createWorkspace(WorkspaceInfos workspace) {
+        Objects.requireNonNull(workspace);
+
+        return restClient.post()
+                .uri(studyConfigServerBaseUri + WORKSPACES_PATH)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(workspace)
+                .retrieve()
+                .body(UUID.class);
     }
 
     public UUID duplicateWorkspace(UUID sourceWorkspaceId) {
