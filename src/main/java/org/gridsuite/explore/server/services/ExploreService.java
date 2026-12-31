@@ -6,6 +6,7 @@
  */
 package org.gridsuite.explore.server.services;
 
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.powsybl.ws.commons.security.PermissionType;
 import jakarta.annotation.Nullable;
 import org.apache.commons.lang3.StringUtils;
@@ -413,6 +414,10 @@ public class ExploreService {
         ElementAttributes elementAttributes = new ElementAttributes(diagramConfigUuid, diagramConfigName, DIAGRAM_CONFIG.name(), 0, description);
         createDirectoryElementOrDeleteElement(elementAttributes, parentDirectoryUuid, getElementService(DIAGRAM_CONFIG)::delete);
         return diagramConfigUuid;
+    }
+
+    public ObjectNode getDiagramConfig(UUID id) {
+        return singleLineDiagramRestService.getDiagramConfig(id);
     }
 
     public UUID duplicateDiagramConfig(UUID sourceId, UUID targetDirectoryId) {

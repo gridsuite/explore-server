@@ -338,10 +338,18 @@ public class ExploreController {
     }
 
     @GetMapping(value = "/explore/diagram-config/{id}", produces = MediaType.APPLICATION_JSON_VALUE)
-    @Operation(summary = "Get a diagram config with the content of its filters")
+    @Operation(summary = "Get a diagram config")
     @ApiResponses(value = {@ApiResponse(responseCode = "200", description = "The diagram config")})
     @PreAuthorize("@authorizationService.canRead(#id)")
     public ResponseEntity<ObjectNode> getDiagramConfig(@PathVariable("id") UUID id) {
+        return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON).body(exploreService.getDiagramConfig(id));
+    }
+
+    @GetMapping(value = "/explore/diagram-config/{id}/export", produces = MediaType.APPLICATION_JSON_VALUE)
+    @Operation(summary = "Export a diagram config with the content of its filters")
+    @ApiResponses(value = {@ApiResponse(responseCode = "200", description = "The diagram config and its filters")})
+    @PreAuthorize("@authorizationService.canRead(#id)")
+    public ResponseEntity<ObjectNode> exportDiagramConfig(@PathVariable("id") UUID id) {
         return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON).body(diagramConfigImportExportService.exportDiagramConfig(id));
     }
 

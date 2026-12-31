@@ -23,6 +23,7 @@ import java.util.UUID;
  */
 @Service
 public class DiagramConfigImportExportService {
+    private static final String ID = "id";
     private static final String FILTER_UUID = "filterUuid";
     private static final String FILTERS = "filters";
 
@@ -52,13 +53,14 @@ public class DiagramConfigImportExportService {
 
     /**
      * Creates a diagram config. When it comes from an export, its filters that no longer exist are created again
-     * with the same id, in the directory of the diagram config.
+     * with the same id, in the directory of the diagram config. The diagram config itself always gets a new id,
+     * as the one it was exported from may still exist.
      */
     public UUID importDiagramConfig(ObjectNode diagramConfig, String name, String description, UUID parentDirectoryUuid) {
         List<ExportedElementInfos> filters = diagramConfig.hasNonNull(FILTERS)
             ? objectMapper.convertValue(diagramConfig.get(FILTERS), new TypeReference<>() { })
             : List.of();
-        diagramConfig.remove(FILTERS);
+        diagramConfig.remove(List.of(ID, FILTERS));
         return filterImportExportService.importWithFilters(filters, description, parentDirectoryUuid,
             () -> exploreService.createDiagramConfig(diagramConfig.toString(), name, description, parentDirectoryUuid));
     }

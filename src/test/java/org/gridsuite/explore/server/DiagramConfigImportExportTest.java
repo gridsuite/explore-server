@@ -133,7 +133,7 @@ class DiagramConfigImportExportTest {
     }
 
     private ResultActions exportConfig() throws Exception {
-        return mockMvc.perform(MockMvcRequestBuilders.get(BASE_URL + "/{id}", CONFIG_UUID));
+        return mockMvc.perform(MockMvcRequestBuilders.get(BASE_URL + "/{id}/export", CONFIG_UUID));
     }
 
     private ResultActions importConfig(String config) throws Exception {
@@ -147,6 +147,15 @@ class DiagramConfigImportExportTest {
 
     private void verifyFilterInserted(UUID uuid, String content) {
         server.verify(1, postRequestedFor(urlPathEqualTo("/v1/filters")).withQueryParam("id", equalTo(uuid.toString())).withRequestBody(equalToJson(content)));
+    }
+
+    @Test
+    void testGetDoesNotReadFilters() throws Exception {
+        mockMvc.perform(MockMvcRequestBuilders.get(BASE_URL + "/{id}", CONFIG_UUID))
+            .andExpect(status().isOk()).andExpect(content().json(STORED_CONFIG, STRICT));
+
+        server.verify(0, anyRequestedFor(urlPathMatching("/v1/filters.*")));
+        verifyNoInteractions(directoryRestService);
     }
 
     @Test
@@ -194,8 +203,8 @@ class DiagramConfigImportExportTest {
         assertEquals(List.of(FILTER_UUID, REFERENCED_FILTER_UUID), filters.getAllValues().stream().map(ElementAttributes::getElementUuid).toList());
         assertEquals(List.of("nadFilter", "referencedFilter"), filters.getAllValues().stream().map(ElementAttributes::getElementName).toList());
 
-        // The id is kept, the filters are not sent to the diagram server
-        server.verify(1, postRequestedFor(urlPathEqualTo(CONFIG_PATH)).withRequestBody(equalToJson(STORED_CONFIG)));
+        // Neither the id of the exported config nor the filters are sent to the diagram server
+        server.verify(1, postRequestedFor(urlPathEqualTo(CONFIG_PATH)).withRequestBody(equalToJson("{" + CONFIG_FIELDS + "}")));
         ArgumentCaptor<ElementAttributes> config = ArgumentCaptor.forClass(ElementAttributes.class);
         verify(directoryRestService).createElement(config.capture(), eq(PARENT_DIRECTORY_UUID));
         assertEquals(NEW_CONFIG_UUID, config.getValue().getElementUuid());
@@ -218,8 +227,7 @@ class DiagramConfigImportExportTest {
         importConfig(STORED_CONFIG).andExpect(status().isOk());
         importConfig("{" + CONFIG_FIELDS + ",\"filters\":null}").andExpect(status().isOk());
 
-        server.verify(1, postRequestedFor(urlPathEqualTo(CONFIG_PATH)).withRequestBody(equalToJson(STORED_CONFIG)));
-        server.verify(1, postRequestedFor(urlPathEqualTo(CONFIG_PATH)).withRequestBody(equalToJson("{" + CONFIG_FIELDS + "}")));
+        server.verify(2, postRequestedFor(urlPathEqualTo(CONFIG_PATH)).withRequestBody(equalToJson("{" + CONFIG_FIELDS + "}")));
         server.verify(0, anyRequestedFor(urlPathMatching("/v1/filters.*")));
     }
 
