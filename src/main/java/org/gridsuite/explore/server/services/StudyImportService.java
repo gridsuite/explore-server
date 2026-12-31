@@ -9,6 +9,7 @@ package org.gridsuite.explore.server.services;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.powsybl.ws.commons.SecuredZipInputStream;
 import org.apache.commons.io.FileUtils;
 import org.gridsuite.explore.server.dto.*;
@@ -39,6 +40,7 @@ import java.nio.file.attribute.PosixFilePermission;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.util.*;
 import java.util.function.Consumer;
+import java.util.stream.Collectors;
 import java.util.zip.ZipEntry;
 
 import static org.gridsuite.explore.server.dto.DirectoryElementType.*;
@@ -70,6 +72,11 @@ public class StudyImportService {
     public static final String APPLY_MODIFICATIONS = "applyModifications";
     public static final String JSON = ".json";
     public static final String TYPE = "type";
+    private static final String ID = "id";
+    private static final String MODIFICATION_REFERENCE_TYPE = "MODIFICATION_REFERENCE";
+    private static final String REFERENCED_ID = "referencedId";
+    private static final String REFERENCED_INFOS = "referencedInfos";
+    private static final String MODIFICATIONS_INFOS = "modificationsInfos";
     private static final String VOLTAGE_INITIALIZATION = "VOLTAGE_INITIALIZATION";
     public static final String LOAD_FLOW = "LOAD_FLOW";
     public static final String SHORT_CIRCUIT = "SHORT_CIRCUIT";
@@ -137,15 +144,23 @@ public class StudyImportService {
             if (treeExportInfos.getRootNetworks() == null || treeExportInfos.getRootNetworks().isEmpty()) {
                 throw new ExploreException(IMPORT_STUDY_FAILED, "No root networks found in archive");
             }
-            createCases(treeExportInfos, tempDir.resolve(CASES_DIR), parentDirectoryUuid, description);
             Map<UUID, UUID> oldGroupUuidsToNewGroupUuids = new HashMap<>();
             treeExportInfos.setNodeTree(replaceModificationGroupUuids(treeExportInfos.getNodeTree(), oldGroupUuidsToNewGroupUuids));
+            List<String> rootNetworkTags = treeExportInfos.getRootNetworks().stream().map(RootNetworkExportInfos::tag).filter(Objects::nonNull).toList();
+            Set<UUID> existingSharedModificationUuids = getExistingSharedModifications(tempDir.resolve(MODIFICATIONS_DIR), oldGroupUuidsToNewGroupUuids.keySet(), rootNetworkTags);
+            createCases(treeExportInfos, tempDir.resolve(CASES_DIR), parentDirectoryUuid, description);
             UUID studyUuid = createStudy(treeExportInfos, studyName, parentDirectoryUuid, description);
             Map<UUID, UUID> oldUuidsToNewUuids = new HashMap<>();
             importFilters(tempDir, oldUuidsToNewUuids, parentDirectoryUuid, description);
             importContingencyLists(tempDir.resolve(PARAMETERS_DIR), oldUuidsToNewUuids, parentDirectoryUuid, description);
             importComputationParametersFiles(tempDir.resolve(PARAMETERS_DIR), studyUuid, oldUuidsToNewUuids);
-            importNetworkModifications(tempDir.resolve(MODIFICATIONS_DIR), oldUuidsToNewUuids, oldGroupUuidsToNewGroupUuids);
+            importNetworkModifications(tempDir.resolve(MODIFICATIONS_DIR), oldUuidsToNewUuids, oldGroupUuidsToNewGroupUuids, existingSharedModificationUuids);
+            if (!existingSharedModificationUuids.isEmpty()) {
+                List<UUID> newGroupUuids = List.copyOf(oldGroupUuidsToNewGroupUuids.values());
+                // the shared modifications may miss some root network tags of the study
+                rootNetworkTags.forEach(tag -> networkModificationRestService.addRootNetworkTag(newGroupUuids, tag));
+                networkModificationRestService.createSharingLinks(newGroupUuids);
+            }
             importSpreadsheetConfigCollection(tempDir.resolve(SPREADSHEETS_DIR), studyUuid, oldUuidsToNewUuids, parentDirectoryUuid, description);
             return studyUuid;
         } catch (Exception e) {
@@ -301,9 +316,70 @@ public class StudyImportService {
         return result;
     }
 
-    private void importNetworkModifications(Path modificationsDir, Map<UUID, UUID> oldUuidsToNewUuids, Map<UUID, UUID> oldGroupUuidsToNewGroupUuids) throws IOException {
+    private void importNetworkModifications(Path modificationsDir, Map<UUID, UUID> oldUuidsToNewUuids, Map<UUID, UUID> oldGroupUuidsToNewGroupUuids,
+                                            Set<UUID> existingSharedModificationUuids) throws IOException {
         importLoadFlowParameters(modificationsDir, oldUuidsToNewUuids);
-        importModificationsGroups(modificationsDir, oldGroupUuidsToNewGroupUuids, oldUuidsToNewUuids);
+        importModificationsGroups(modificationsDir, oldGroupUuidsToNewGroupUuids, oldUuidsToNewUuids, existingSharedModificationUuids);
+    }
+
+    /**
+     * Collects the shared modifications referenced in the archive, keeps the ones that still exist and checks their
+     * root network tags against the ones of the study.
+     *
+     * @return the uuids of the shared modifications that still exist
+     */
+    private Set<UUID> getExistingSharedModifications(Path modificationsDir, Set<UUID> groupUuids, List<String> rootNetworkTags) throws IOException {
+        Set<UUID> sharedModificationUuids = new HashSet<>();
+        for (UUID groupUuid : groupUuids) {
+            Path file = modificationsDir.resolve(groupUuid + JSON);
+            if (Files.exists(file)) {
+                objectMapper.readTree(file.toFile()).forEach(modification -> collectSharedModifications(modification, sharedModificationUuids));
+            }
+        }
+        if (sharedModificationUuids.isEmpty()) {
+            return Set.of();
+        }
+        Set<UUID> existingUuids = networkModificationRestService.getMetadata(List.copyOf(sharedModificationUuids)).stream()
+                .map(metadata -> UUID.fromString(metadata.get(ID).toString()))
+                .collect(Collectors.toSet());
+        networkModificationRestService.assertRootNetworkTagsAllowed(List.copyOf(existingUuids), rootNetworkTags);
+        return existingUuids;
+    }
+
+    private static void collectSharedModifications(JsonNode modification, Set<UUID> sharedModificationUuids) {
+        UUID sharedModificationUuid = getReferencedSharedModification(modification);
+        if (sharedModificationUuid != null) {
+            sharedModificationUuids.add(sharedModificationUuid);
+        }
+        modification.path(MODIFICATIONS_INFOS).forEach(content -> collectSharedModifications(content, sharedModificationUuids));
+    }
+
+    /**
+     * @return the reference uuid of a shared modification
+     */
+    private static UUID getReferencedSharedModification(JsonNode modification) {
+        return MODIFICATION_REFERENCE_TYPE.equals(modification.path(TYPE).asText())
+                ? UUID.fromString(modification.path(REFERENCED_ID).asText())
+                : null;
+    }
+
+    /**
+     * Unshares the references for shared modifications that no longer exist, as when a shared modification is deleted:
+     * the reference is replaced by a copy of the shared composite modification using the referenced infos.
+     * Other modifications are left untouched.
+     */
+    private static JsonNode unshareMissingSharedModifications(JsonNode modification, Set<UUID> existingSharedModificationUuids) {
+        UUID sharedModificationUuid = getReferencedSharedModification(modification);
+        if (sharedModificationUuid != null && !existingSharedModificationUuids.contains(sharedModificationUuid)) {
+            // a shared modification never holds a modification reference: its content is not walked
+            return modification.path(REFERENCED_INFOS);
+        }
+        if (modification.path(MODIFICATIONS_INFOS) instanceof ArrayNode modificationsInfos) {
+            for (int i = 0; i < modificationsInfos.size(); i++) {
+                modificationsInfos.set(i, unshareMissingSharedModifications(modificationsInfos.get(i), existingSharedModificationUuids));
+            }
+        }
+        return modification;
     }
 
     private void importLoadFlowParameters(Path modificationsDir, Map<UUID, UUID> oldUuidsToNewUuids) {
@@ -314,13 +390,14 @@ public class StudyImportService {
         }
     }
 
-    private void importModificationsGroups(Path modificationsDir, Map<UUID, UUID> oldGroupUuidsToNewGroupUuids, Map<UUID, UUID> oldUuidsToNewUuids) throws IOException {
+    private void importModificationsGroups(Path modificationsDir, Map<UUID, UUID> oldGroupUuidsToNewGroupUuids, Map<UUID, UUID> oldUuidsToNewUuids,
+                                           Set<UUID> existingSharedModificationUuids) throws IOException {
         for (Map.Entry<UUID, UUID> group : oldGroupUuidsToNewGroupUuids.entrySet()) {
             Path file = modificationsDir.resolve(group.getKey() + JSON);
             if (Files.exists(file)) {
                 String modifications = replaceWithNewUuids(Files.readString(file), oldUuidsToNewUuids);
                 for (JsonNode modification : objectMapper.readTree(modifications)) {
-                    networkModificationRestService.createModification(group.getValue(), modification);
+                    networkModificationRestService.createModification(group.getValue(), unshareMissingSharedModifications(modification, existingSharedModificationUuids));
                 }
             }
         }

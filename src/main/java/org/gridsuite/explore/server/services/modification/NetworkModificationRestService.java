@@ -38,6 +38,7 @@ public class NetworkModificationRestService {
     public static final String NETWORK_COMPOSITE_MODIFICATIONS_PATH = "network-composite-modifications";
     private static final String NETWORK_MODIFICATIONS_PATH = "network-modifications";
     private static final String CONTAINERS_PATH = "containers";
+    private static final String GROUPS_PATH = "groups";
     @Setter
     private String networkModificationServerBaseUri;
     private final RestClient restClient;
@@ -119,6 +120,64 @@ public class NetworkModificationRestService {
                 .header(HEADER_USER_ID, userId)
                 .contentType(MediaType.APPLICATION_JSON)
                 .body(modificationInfos)
+                .retrieve()
+                .toBodilessEntity();
+    }
+
+    /**
+     * Create sharing links for all the shared modifications even the nested ones
+     */
+    public void createSharingLinks(List<UUID> groupUuids) {
+        String path = UriComponentsBuilder.fromPath(DELIMITER + NETWORK_MODIFICATION_API_VERSION + DELIMITER + GROUPS_PATH + DELIMITER + "sharing-links")
+                .buildAndExpand()
+                .toUriString();
+        String userId = SecurityContextHolder.getContext().getAuthentication().getName();
+
+        restClient.post()
+                .uri(networkModificationServerBaseUri + path)
+                .header(HEADER_USER_ID, userId)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(groupUuids)
+                .retrieve()
+                .toBodilessEntity();
+    }
+
+    /**
+     * Adds the root network tag to the applicabilities of the modifications of the groups, and of the shared modifications
+     * they reference, when missing
+     */
+    public void addRootNetworkTag(List<UUID> groupUuids, String newTag) {
+        String path = UriComponentsBuilder.fromPath(DELIMITER + NETWORK_MODIFICATION_API_VERSION + DELIMITER + NETWORK_MODIFICATIONS_PATH + DELIMITER + "root-network-tag")
+                .queryParam("groupUuids", groupUuids)
+                .queryParam("newTag", newTag)
+                .encode()
+                .buildAndExpand()
+                .toUriString();
+
+        restClient.post()
+                .uri(networkModificationServerBaseUri + path)
+                .retrieve()
+                .toBodilessEntity();
+    }
+
+    /**
+     * Fails with a 403 when one of the shared modifications the user cannot write on
+     * is not associated with all the root network tags
+     */
+    public void assertRootNetworkTagsAllowed(List<UUID> sharedModificationUuids, List<String> rootNetworkTags) {
+        if (sharedModificationUuids.isEmpty() || rootNetworkTags.isEmpty()) {
+            return;
+        }
+        String path = UriComponentsBuilder.fromPath(DELIMITER + NETWORK_MODIFICATION_API_VERSION + DELIMITER + CONTAINERS_PATH + DELIMITER + "root-network-tags/authorized")
+                .buildAndExpand()
+                .toUriString();
+        String userId = SecurityContextHolder.getContext().getAuthentication().getName();
+
+        restClient.post()
+                .uri(networkModificationServerBaseUri + path)
+                .header(HEADER_USER_ID, userId)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of("sharedUuids", sharedModificationUuids, "tags", rootNetworkTags))
                 .retrieve()
                 .toBodilessEntity();
     }
