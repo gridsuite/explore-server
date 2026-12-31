@@ -6,7 +6,6 @@
  */
 package org.gridsuite.explore.server.services;
 
-import com.powsybl.ws.commons.security.PermissionType;
 import jakarta.annotation.Nullable;
 import org.apache.commons.lang3.StringUtils;
 import org.gridsuite.explore.server.dto.*;
@@ -834,7 +833,6 @@ public class ExploreService {
                                          String name,
                                          String description,
                                          UUID parentDirectoryUuid) {
-        directoryRestService.checkPermission(List.of(), parentDirectoryUuid, PermissionType.WRITE, false);
         if (doesElementNameAlreadyExists(name, parentDirectoryUuid, MODIFICATION.name(), modificationUuid)) {
             throw new ExploreException(ELEMENT_ALREADY_EXISTS,
                     "A composite modification named '" + name + "' already exists in directory", Map.of("elementName", name));
