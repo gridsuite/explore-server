@@ -97,6 +97,32 @@ public class NetworkModificationRestService {
                 .body(JsonNode.class);
     }
 
+    public String getNetworkModification(UUID modificationUuid) {
+        String path = UriComponentsBuilder.fromPath(DELIMITER + NETWORK_MODIFICATION_API_VERSION + DELIMITER + NETWORK_MODIFICATIONS_PATH + DELIMITER + "{uuid}")
+                .buildAndExpand(modificationUuid)
+                .toUriString();
+        String userId = SecurityContextHolder.getContext().getAuthentication().getName();
+        return restClient.get()
+                .uri(networkModificationServerBaseUri + path)
+                .header(HEADER_USER_ID, userId)
+                .retrieve()
+                .body(String.class);
+    }
+
+    public void updateNetworkModification(UUID modificationUuid, String modificationInfos) {
+        String path = UriComponentsBuilder.fromPath(DELIMITER + NETWORK_MODIFICATION_API_VERSION + DELIMITER + NETWORK_MODIFICATIONS_PATH + DELIMITER + "{uuid}")
+                .buildAndExpand(modificationUuid)
+                .toUriString();
+        String userId = SecurityContextHolder.getContext().getAuthentication().getName();
+        restClient.put()
+                .uri(networkModificationServerBaseUri + path)
+                .header(HEADER_USER_ID, userId)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(modificationInfos)
+                .retrieve()
+                .toBodilessEntity();
+    }
+
     public void replaceCompositeModification(UUID compositeModificationId, String newName, String description, List<UUID> modificationUuids) {
         String path = UriComponentsBuilder.fromPath(DELIMITER + NETWORK_MODIFICATION_API_VERSION + DELIMITER + NETWORK_COMPOSITE_MODIFICATIONS_PATH + DELIMITER + compositeModificationId + "/replace")
                 .queryParam(NAME, newName)

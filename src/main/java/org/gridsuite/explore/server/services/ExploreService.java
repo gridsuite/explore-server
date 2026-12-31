@@ -348,6 +348,14 @@ public class ExploreService {
         return networkModificationRestService.getCompositeModificationContent(compositeModificationId);
     }
 
+    public String getNetworkModification(UUID modificationUuid) {
+        return networkModificationRestService.getNetworkModification(modificationUuid);
+    }
+
+    public void updateNetworkModification(UUID modificationUuid, String modificationInfos) {
+        networkModificationRestService.updateNetworkModification(modificationUuid, modificationInfos);
+    }
+
     private void updateElementNameAndDescription(UUID id, String name, String description) {
         if (StringUtils.isBlank(name)) {
             return;
@@ -370,6 +378,10 @@ public class ExploreService {
         ElementAttributes elementAttributes = new ElementAttributes(parametersUuid, parametersName, parametersType.name(), 0, description);
         createDirectoryElementOrDeleteElement(elementAttributes, parentDirectoryUuid, elementServiceMap.getElementService(parametersType.name())::delete);
         return parametersUuid;
+    }
+
+    public String getParameters(UUID parametersUuid, ParametersType parametersType) {
+        return parametersRestService.getParameters(parametersUuid, parametersType);
     }
 
     public void updateParameters(UUID id, String parameters, ParametersType parametersType, String name, String description) {
